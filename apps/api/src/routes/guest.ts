@@ -11,7 +11,7 @@ import {
   type SubmissionStatus,
   type SubmissionSummary,
 } from "@semai-tuai/shared";
-import { canEditBook } from "@semai-tuai/shared/permissions";
+import { canEditBook, toRole } from "@semai-tuai/shared/permissions";
 import { getStorage } from "@semai-tuai/storage";
 import { diff3Merge } from "node-diff3";
 import { and, asc, count, desc, eq, inArray, max } from "drizzle-orm";
@@ -284,15 +284,16 @@ guestRoutes.get("/reviews", async (c) => {
 
   const [submissions, pendingBooks] = await Promise.all([
     db
-      .select({ ...summaryColumns, bookId: books.id, bookTitle: books.title })
+      .select({ ...summaryColumns, bookId: books.id, bookTitle: books.title, userId: guestSubmissions.userId, userRole: users.role })
       .from(guestSubmissions)
       .innerJoin(books, eq(books.id, guestSubmissions.bookId))
       .leftJoin(chapters, eq(chapters.id, guestSubmissions.chapterId))
+      .leftJoin(users, eq(users.id, guestSubmissions.userId))
       .where(eq(guestSubmissions.status, "pending"))
       .orderBy(asc(guestSubmissions.createdAt))
       .limit(100),
     db
-      .select({ id: books.id, title: books.title, proposedBy: users.name, createdAt: books.createdAt })
+      .select({ id: books.id, title: books.title, proposedBy: users.name, userRole: users.role, createdAt: books.createdAt })
       .from(books)
       .innerJoin(users, eq(users.id, books.createdBy))
       .where(eq(books.status, "pending"))
@@ -300,8 +301,13 @@ guestRoutes.get("/reviews", async (c) => {
   ]);
   return c.json({
     canReview: true,
-    submissions: submissions.map(({ bookId, bookTitle, ...row }) => ({ ...toSummary(row), bookId, bookTitle })),
-    books: pendingBooks.map((book) => ({ ...book, createdAt: book.createdAt.toISOString() })),
+    submissions: submissions.map(({ bookId, bookTitle, userId, userRole, ...row }) => ({
+      ...toSummary(row),
+      bookId,
+      bookTitle,
+      role: userId ? toRole(userRole) : "guest",
+    })),
+    books: pendingBooks.map(({ userRole, ...book }) => ({ ...book, role: toRole(userRole), createdAt: book.createdAt.toISOString() })),
   } satisfies ReviewQueue);
 });
 

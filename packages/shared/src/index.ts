@@ -1,3 +1,4 @@
+import type { Role } from "./permissions";
 import { z } from "zod";
 import { id as indonesianLocale } from "zod/locales";
 
@@ -323,12 +324,15 @@ export interface SubmissionReview extends SubmissionSummary {
   conflict: boolean;
 }
 
+/** Who proposed an item: a visitor without an account, or an account with this role. */
+export type ProposerRole = Role | "guest";
+
 export interface ReviewQueue {
   /** False for contributors; the lists are then empty. */
   canReview: boolean;
-  submissions: (SubmissionSummary & { bookId: string; bookTitle: string })[];
+  submissions: (SubmissionSummary & { bookId: string; bookTitle: string; role: ProposerRole })[];
   /** Books proposed by contributors, waiting for approval. */
-  books: { id: string; title: string; proposedBy: string; createdAt: string }[];
+  books: { id: string; title: string; proposedBy: string; role: ProposerRole; createdAt: string }[];
 }
 
 export interface GuestBook {
