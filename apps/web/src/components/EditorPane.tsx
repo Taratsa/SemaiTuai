@@ -116,6 +116,7 @@ function CollabEditor({
           class: "tb-editor-content",
           spellcheck: "true",
           "aria-label": "Naskah bab",
+          "aria-multiline": "true",
         },
       },
       onCreate: ({ editor: instance }) => {

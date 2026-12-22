@@ -1,9 +1,11 @@
 import { Link } from "@tanstack/react-router";
 import { BrandMark } from "../components/Brand";
+import { useDocumentTitle } from "../lib/use-document-title";
 
 export function NotFoundPage() {
+  useDocumentTitle("Halaman tidak ditemukan — semai-tuai");
   return (
-    <div className="paper-grain flex min-h-screen flex-col items-center justify-center px-6 text-center">
+    <main id="main-content" tabIndex={-1} className="paper-grain flex min-h-screen flex-col items-center justify-center px-6 text-center">
       <BrandMark className="h-12 w-12" />
       <div className="rule-label mt-6">404 · halaman hilang</div>
       <h1 className="mt-3 font-display text-[2.6rem] leading-tight font-medium tracking-tight text-ink">
@@ -18,6 +20,6 @@ export function NotFoundPage() {
       >
         Kembali ke semai-tuai
       </Link>
-    </div>
+    </main>
   );
 }

@@ -112,7 +112,7 @@ export function EditorToolbar({ editor }: { editor: Editor }) {
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-0.5 border-b border-line bg-surface/85 px-3 py-1.5">
+    <div role="group" aria-label="Peralatan penyuntingan" className="flex flex-wrap items-center gap-0.5 border-b border-line bg-surface/85 px-3 py-1.5">
       <select
         aria-label="Gaya teks"
         value={state.style}
@@ -171,10 +171,11 @@ export function EditorToolbar({ editor }: { editor: Editor }) {
         </summary>
         <div className="absolute right-0 z-20 mt-1 w-80 rounded-xl border border-line bg-surface p-3 text-[0.76rem] shadow-lg">
           <table className="w-full">
+            <caption className="sr-only">Pintasan penyuntingan</caption>
             <tbody>
               {HELP.map(([what, type, keys]) => (
                 <tr key={what}>
-                  <td className="py-1 pr-2 font-medium text-ink">{what}</td>
+                  <th scope="row" className="py-1 pr-2 text-left font-medium text-ink">{what}</th>
                   <td className="py-1 pr-2 text-ink-soft">{type}</td>
                   <td className="py-1 text-right font-mono text-[0.68rem] text-muted">{keys}</td>
                 </tr>

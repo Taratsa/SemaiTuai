@@ -18,9 +18,11 @@ import { PublicNav } from "../components/PublicNav";
 import { Brand, BrandMark } from "../components/Brand";
 import { Button } from "../components/Button";
 import { Modal } from "../components/Modal";
+import { SkipLink } from "../components/SkipLink";
 import { apiFetch } from "../lib/api";
 import { authClient } from "../lib/auth-client";
 import { useBooks } from "../lib/queries";
+import { useDocumentTitle } from "../lib/use-document-title";
 import {
   cn,
   colorForUser,
@@ -94,9 +96,9 @@ function BookCard({ book }: { book: BookSummary }) {
       </div>
 
       <div className="mt-4 flex-1">
-        <h3 className="font-display text-[1.62rem] leading-[1.08] font-semibold tracking-[-0.02em] text-ink transition-colors group-hover:text-accent-dark">
+        <h2 className="font-display text-[1.62rem] leading-[1.08] font-semibold tracking-[-0.02em] text-ink transition-colors group-hover:text-accent-dark">
           {book.title}
-        </h3>
+        </h2>
         {book.subtitle ? <p className="mt-1 line-clamp-1 font-display text-[0.98rem] text-muted italic">{book.subtitle}</p> : null}
         <p className="mt-3 text-[0.82rem] text-ink-soft">{book.author || "Penulis belum diisi"}</p>
       </div>
@@ -133,7 +135,7 @@ function FullPageLoader() {
 }
 
 const FIELD_CLASS =
-  "h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink placeholder:text-muted/65 focus:border-accent focus:ring-2 focus:ring-accent/15 focus:outline-none";
+  "h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/15 focus:outline-none";
 
 /** Opens a file picker and turns the chosen EPUB into a new book. */
 function ImportEpubButton({ label }: { label: string }) {
@@ -175,7 +177,8 @@ function ImportEpubButton({ label }: { label: string }) {
         type="file"
         accept=".epub,application/epub+zip"
         className="sr-only"
-        aria-label="Berkas EPUB untuk diimpor"
+        tabIndex={-1}
+        aria-hidden="true"
         onChange={(event) => {
           const file = event.target.files?.[0];
           event.target.value = "";
@@ -309,6 +312,7 @@ function NewBookModal({ open, onClose }: { open: boolean; onClose: () => void })
 }
 
 export function DashboardPage() {
+  useDocumentTitle("Di meja kerja — semai-tuai");
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { data: session, isPending: sessionPending } = authClient.useSession();
@@ -335,6 +339,7 @@ export function DashboardPage() {
 
   return (
     <div className="paper-grain flex min-h-screen flex-col">
+      <SkipLink />
       <header className="sticky top-0 z-20 border-b border-line bg-surface/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5 sm:px-8">
           <Brand />
@@ -364,7 +369,7 @@ export function DashboardPage() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-10 sm:px-8 sm:py-12">
+      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-5 py-10 sm:px-8 sm:py-12">
         <div className="flex flex-col justify-between gap-6 border-b border-line pb-7 sm:flex-row sm:items-end">
           <div>
             <div className="rule-label mb-2.5">Buku</div>
@@ -387,9 +392,10 @@ export function DashboardPage() {
         </div>
 
         {booksQuery.isPending ? (
-          <div className="mt-8 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          <div role="status" className="mt-8 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+            <span className="sr-only">Memuat daftar buku…</span>
             {[0, 1, 2].map((item) => (
-              <div key={item} className="h-[15.5rem] animate-pulse rounded-2xl border border-line bg-surface/60" />
+              <div key={item} aria-hidden="true" className="h-[15.5rem] animate-pulse rounded-2xl border border-line bg-surface/60" />
             ))}
           </div>
         ) : booksQuery.isError ? (

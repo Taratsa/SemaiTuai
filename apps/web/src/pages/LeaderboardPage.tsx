@@ -12,20 +12,26 @@ export function LeaderboardPage() {
   const entries = board.data?.entries ?? [];
   return (
     <PublicShell title="Daftar Kontributor" intro="Jumlah karakter yang disunting: yang ditambahkan ditambah yang dihapus. Teks hasil impor atau isi awal bab tidak dihitung; usulan dihitung setelah disetujui.">
-      {board.isPending ? <LoaderCircle className="mt-10 h-5 w-5 animate-spin text-accent" /> : null}
-      {board.isError ? <p className="mt-10 text-sm text-red-800">{readErrorMessage(board.error)}</p> : null}
+      {board.isPending ? (
+        <p role="status" className="mt-10 flex items-center gap-2 text-sm text-muted">
+          <LoaderCircle className="h-5 w-5 animate-spin text-accent" aria-hidden="true" />
+          Memuat daftar kontributor…
+        </p>
+      ) : null}
+      {board.isError ? <p role="alert" className="mt-10 text-sm text-red-800">{readErrorMessage(board.error)}</p> : null}
       {board.data && entries.length === 0 ? <p className="mt-10 text-sm text-muted">Belum ada suntingan yang dihitung.</p> : null}
       {entries.length > 0 ? (
         <div className="mt-8 overflow-x-auto rounded-2xl border border-line bg-surface">
           <table className="w-full text-[0.86rem]">
+            <caption className="sr-only">Jumlah karakter yang disunting tiap kontributor</caption>
             <thead className="text-left text-[0.72rem] tracking-wide text-muted uppercase">
               <tr className="border-b border-line">
-                <th className="px-4 py-3">#</th>
-                <th className="py-3 pr-4">Kontributor</th>
-                <th className="py-3 pr-4 text-right">Ditambah</th>
-                <th className="py-3 pr-4 text-right">Dihapus</th>
-                <th className="py-3 pr-4 text-right">Total</th>
-                <th className="py-3 pr-4 text-right">Buku</th>
+                <th scope="col" className="px-4 py-3">#</th>
+                <th scope="col" className="py-3 pr-4">Kontributor</th>
+                <th scope="col" className="py-3 pr-4 text-right">Ditambah</th>
+                <th scope="col" className="py-3 pr-4 text-right">Dihapus</th>
+                <th scope="col" className="py-3 pr-4 text-right">Total</th>
+                <th scope="col" className="py-3 pr-4 text-right">Buku</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">

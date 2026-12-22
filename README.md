@@ -135,4 +135,12 @@ Free plan), so upload larger PDFs over Tailscale or localhost. To unpublish, rem
 ```bash
 bun run typecheck
 bun test
+bun run a11y
 ```
+
+`bun run a11y` launches Chromium through Playwright and runs axe-core (WCAG 2.2 AA and best practices) over
+the public pages and, when `A11Y_EMAIL` and `A11Y_PASSWORD` are set, the signed-in dashboard, settings, review
+queue, workspace, dialogs, and build report. Start the web app first (`bun run dev:web`) or point
+`A11Y_BASE_URL` at a running stack such as `http://127.0.0.1:8480`. Development builds also audit each
+navigation with axe-core and log violations to the browser console; open a dialog and call
+`window.runA11yAudit()` to audit it on demand.

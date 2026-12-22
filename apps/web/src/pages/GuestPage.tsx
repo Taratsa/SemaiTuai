@@ -13,9 +13,11 @@ import { PublicNav } from "../components/PublicNav";
 import { Button } from "../components/Button";
 import { createAssetImage, EditorToolbar, NotesPanel, PageBar } from "../components/editor-parts";
 import { ScanPane } from "../components/ScanPane";
+import { SkipLink } from "../components/SkipLink";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { usePageFollow, useScrollToTarget, type PageFollow } from "../lib/follow-page";
 import { apiFetch } from "../lib/api";
+import { useDocumentTitle } from "../lib/use-document-title";
 import { cn, readErrorMessage } from "../lib/utils";
 
 const INPUT = "h-9 rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink focus:border-accent focus:outline-none";
@@ -164,8 +166,15 @@ function GuestManuscript({ token, member, chapterId, activePage, pageCount, foll
     gcTime: 0,
   });
 
-  if (chapter.isError) return <p className="p-6 text-sm text-red-800">{readErrorMessage(chapter.error)}</p>;
-  if (!chapter.data) return <LoaderCircle className="m-auto h-5 w-5 animate-spin text-accent" />;
+  if (chapter.isError) return <p role="alert" className="p-6 text-sm text-red-800">{readErrorMessage(chapter.error)}</p>;
+  if (!chapter.data) {
+    return (
+      <div role="status" className="m-auto flex items-center justify-center">
+        <LoaderCircle className="h-5 w-5 animate-spin text-accent" aria-hidden="true" />
+        <span className="sr-only">Memuat bab…</span>
+      </div>
+    );
+  }
   return (
     <>
       {chapter.data.restored ? (
@@ -189,6 +198,7 @@ function GuestManuscript({ token, member, chapterId, activePage, pageCount, foll
 }
 
 export function GuestPage() {
+  useDocumentTitle("Penyuntingan tamu — semai-tuai");
   const { token } = useParams({ from: "/guest/$token" });
   const isDesktop = useMediaQuery("(min-width: 1024px)");
   const [chapterId, setChapterId] = useState<string | null>(null);
@@ -197,23 +207,27 @@ export function GuestPage() {
 
   const follow = usePageFollow(`/api/guest/${token}/page-map`, activePage, setActivePage, setChapterId);
 
-  useEffect(() => {
-    document.title = "Penyuntingan tamu — semai-tuai";
-  }, []);
-
   if (book.isError) {
     return (
       <div className="paper-grain flex h-dvh flex-col items-center justify-center gap-3 px-6 text-center">
         <BrandMark className="h-12 w-12" />
-        <p className="text-sm text-ink-soft">{readErrorMessage(book.error)}</p>
+        <p role="alert" className="text-sm text-ink-soft">{readErrorMessage(book.error)}</p>
       </div>
     );
   }
-  if (!book.data) return <div className="flex h-dvh items-center justify-center"><LoaderCircle className="h-5 w-5 animate-spin" /></div>;
+  if (!book.data) {
+    return (
+      <div role="status" className="flex h-dvh items-center justify-center">
+        <LoaderCircle className="h-5 w-5 animate-spin" aria-hidden="true" />
+        <span className="sr-only">Memuat buku…</span>
+      </div>
+    );
+  }
 
   const selected = chapterId ?? book.data.chapters[0]?.id ?? "";
   return (
     <div className="paper-grain flex h-dvh flex-col overflow-hidden">
+      <SkipLink />
       <header className="flex items-center gap-3 border-b border-line bg-surface px-4 py-2">
         <BrandMark className="h-8 w-8" />
         <div className="min-w-0">
@@ -222,7 +236,7 @@ export function GuestPage() {
         </div>
         <PublicNav compact className="ml-auto" />
       </header>
-      <main className={cn("grid min-h-0 flex-1", isDesktop ? "grid-cols-2" : "grid-rows-2")}>
+      <main id="main-content" tabIndex={-1} className={cn("grid min-h-0 flex-1", isDesktop ? "grid-cols-2" : "grid-rows-2")}>
         <div className="min-h-0 overflow-hidden border-line lg:border-r">
           {book.data.sourceFile ? (
             <ScanPane

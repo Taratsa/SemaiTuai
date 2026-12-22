@@ -22,7 +22,7 @@ export function Brand({
   className?: string;
 }) {
   return (
-    <Link to={to} className={cn("group inline-flex items-center gap-2.5", className)} aria-label="Beranda semai-tuai">
+    <Link to={to} className={cn("group inline-flex items-center gap-2.5", className)}>
       <BrandMark className="transition-transform duration-200 group-hover:-rotate-3" />
       <span className="flex flex-col">
         <span className="font-display text-[1.42rem] leading-none font-semibold tracking-[-0.02em] text-ink">
@@ -30,6 +30,7 @@ export function Brand({
         </span>
         {!compact ? <span className="rule-label mt-1.5">PDF pindaian → EPUB</span> : null}
       </span>
+      <span className="sr-only"> — beranda</span>
     </Link>
   );
 }

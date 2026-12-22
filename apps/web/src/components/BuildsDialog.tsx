@@ -26,7 +26,7 @@ import { Button } from "./Button";
 import { Modal } from "./Modal";
 
 const FIELD =
-  "h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink placeholder:text-muted/65 focus:border-accent focus:ring-2 focus:ring-accent/15 focus:outline-none";
+  "h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/15 focus:outline-none";
 
 interface MetadataForm {
   title: string;
@@ -118,7 +118,7 @@ function BuildRow({ build }: { build: BuildSummary }) {
           <summary className="cursor-pointer px-4 py-2 text-[0.75rem] font-medium text-ink-soft transition-colors hover:text-ink">
             Log pembuatan
           </summary>
-          <pre className="max-h-64 overflow-auto border-t border-line bg-[#24201b] px-4 py-3 font-mono text-[0.69rem] leading-relaxed whitespace-pre-wrap text-[#f4ecdf]">
+          <pre tabIndex={0} className="max-h-64 overflow-auto border-t border-line bg-[#24201b] px-4 py-3 font-mono text-[0.69rem] leading-relaxed whitespace-pre-wrap text-[#f4ecdf]">
             {build.log}
           </pre>
         </details>
@@ -234,8 +234,8 @@ export function BuildsDialog({
       title="Detail buku & EPUB"
       size="lg"
       headerAccessory={
-        <Button variant="ghost" size="sm" onClick={() => void buildsQuery.refetch()} title="Muat ulang hasil pembuatan">
-          <RefreshCw className="h-3.5 w-3.5" />
+        <Button variant="ghost" size="sm" onClick={() => void buildsQuery.refetch()} title="Muat ulang hasil pembuatan" aria-label="Muat ulang hasil pembuatan">
+          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
         </Button>
       }
     >
@@ -330,7 +330,7 @@ export function BuildsDialog({
               <label className="block sm:col-span-2">
                 <span className="mb-1.5 block text-[0.78rem] font-medium text-ink-soft">Deskripsi</span>
                 <textarea
-                  className="min-h-20 w-full resize-y rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted/65 focus:border-accent focus:ring-2 focus:ring-accent/15 focus:outline-none"
+                  className="min-h-20 w-full resize-y rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/15 focus:outline-none"
                   value={form.description}
                   onChange={(event) => setForm({ ...form, description: event.target.value })}
                   disabled={!canEdit}

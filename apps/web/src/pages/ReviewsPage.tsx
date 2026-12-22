@@ -62,6 +62,7 @@ export function ReviewsPage() {
   ];
   return (
     <PublicShell title="Tinjauan" intro="Usulan perubahan dan buku baru yang menunggu keputusan Anda. Tidak ada yang masuk ke naskah sebelum disetujui.">
+      {reviews.isPending ? <p role="status" className="mt-8 text-sm text-muted">Memuat antrean tinjauan…</p> : null}
       {reviews.isError ? <p role="alert" className="mt-8 text-sm text-red-800">{readErrorMessage(reviews.error)}</p> : null}
       {data && !data.canReview ? <p className="mt-8 text-sm text-muted">Hanya editor yang dapat meninjau.</p> : null}
       {data?.canReview ? (
@@ -102,7 +103,12 @@ export function ReviewsPage() {
                       <Link to="/books/$bookId" params={{ bookId: item.bookId }} className="hover:underline">{item.bookTitle}</Link> · {formatDateTime(item.createdAt)}{item.note ? ` · ${item.note}` : ""}
                     </div>
                   </div>
-                  <Button variant="outline" size="sm" onClick={() => setOpenId(openId === item.id ? null : item.id)}>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    aria-expanded={openId === item.id}
+                    onClick={() => setOpenId(openId === item.id ? null : item.id)}
+                  >
                     {openId === item.id ? "Tutup" : "Tinjau"}
                   </Button>
                 </div>

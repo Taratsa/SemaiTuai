@@ -4,8 +4,10 @@ import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import type { BuildDetail, EpubMessage } from "@semai-tuai/shared";
 import { ArrowLeft, CheckCircle2, Download, LoaderCircle, XCircle } from "lucide-react";
 import { Brand } from "../components/Brand";
+import { SkipLink } from "../components/SkipLink";
 import { apiFetch } from "../lib/api";
 import { authClient } from "../lib/auth-client";
+import { useDocumentTitle } from "../lib/use-document-title";
 import { cn, readErrorMessage } from "../lib/utils";
 
 const SEVERITY: Record<string, { label: string; hint: string; className: string }> = {
@@ -32,6 +34,7 @@ function Message({ item }: { item: EpubMessage }) {
 }
 
 export function BuildReportPage() {
+  useDocumentTitle("Laporan EPUBCheck — semai-tuai");
   const { bookId, buildId } = useParams({ from: "/books/$bookId/builds/$buildId" });
   const navigate = useNavigate();
   const { data: session, isPending } = authClient.useSession();
@@ -54,17 +57,18 @@ export function BuildReportPage() {
 
   return (
     <div className="paper-grain min-h-dvh">
+      <SkipLink />
       <header className="mx-auto flex max-w-3xl items-center justify-between px-5 py-5">
         <Brand />
         <Link to="/books/$bookId" params={{ bookId }} className="inline-flex items-center gap-1.5 text-[0.82rem] text-ink-soft hover:text-ink">
           <ArrowLeft className="h-4 w-4" /> Kembali ke buku
         </Link>
       </header>
-      <main className="mx-auto max-w-3xl space-y-5 px-5 pb-16">
+      <main id="main-content" tabIndex={-1} className="mx-auto max-w-3xl space-y-5 px-5 pb-16">
         <h1 className="font-display text-[2.2rem] font-medium text-ink">Laporan EPUBCheck</h1>
-        {query.isError ? <p className="text-sm text-red-800">{readErrorMessage(query.error)}</p> : null}
+        {query.isError ? <p role="alert" className="text-sm text-red-800">{readErrorMessage(query.error)}</p> : null}
         {!build || running ? (
-          <p className="flex items-center gap-2 text-sm text-muted"><LoaderCircle className="h-4 w-4 animate-spin" /> {running ? "EPUB sedang dibuat dan diperiksa…" : "Memuat…"}</p>
+          <p role="status" className="flex items-center gap-2 text-sm text-muted"><LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> {running ? "EPUB sedang dibuat dan diperiksa…" : "Memuat laporan…"}</p>
         ) : (
           <>
             <div className={cn("flex flex-wrap items-center gap-3 rounded-2xl border p-5", passed ? "border-moss/30 bg-moss-soft" : "border-red-200 bg-red-50")}>
@@ -100,7 +104,7 @@ export function BuildReportPage() {
             )}
             <details className="rounded-lg border border-line bg-surface p-3">
               <summary className="cursor-pointer text-[0.82rem] font-medium text-ink">Log pembuatan</summary>
-              <pre className="mt-2 max-h-80 overflow-auto font-mono text-[0.7rem] whitespace-pre-wrap text-ink-soft">{build.log}</pre>
+              <pre tabIndex={0} className="mt-2 max-h-80 overflow-auto font-mono text-[0.7rem] whitespace-pre-wrap text-ink-soft">{build.log}</pre>
             </details>
             <p className="text-[0.78rem] leading-relaxed text-muted">
               EPUBCheck adalah validator resmi W3C yang dipakai toko buku sebagai acuan. Ia tidak menilai aksesibilitas

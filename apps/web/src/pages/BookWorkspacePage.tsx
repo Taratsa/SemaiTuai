@@ -36,12 +36,14 @@ import { EditorPane } from "../components/EditorPane";
 import { GuestsDialog, submissionsQuery } from "../components/GuestsDialog";
 import { Modal } from "../components/Modal";
 import { ScanPane } from "../components/ScanPane";
+import { SkipLink } from "../components/SkipLink";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { usePageFollow } from "../lib/follow-page";
 import { apiFetch, uploadSourcePdf } from "../lib/api";
 import { pageImageUrl } from "@semai-tuai/shared";
 import { authClient } from "../lib/auth-client";
 import { useBook } from "../lib/queries";
+import { useDocumentTitle } from "../lib/use-document-title";
 import { cn, colorForUser, initials, languageLabel, readErrorMessage } from "../lib/utils";
 
 const SOURCE_STATUS_LABELS = {
@@ -53,10 +55,10 @@ const SOURCE_STATUS_LABELS = {
 
 function WorkspaceLoading({ label = "Membuka buku" }: { label?: string }) {
   return (
-    <div className="paper-grain flex h-dvh items-center justify-center">
+    <div role="status" className="paper-grain flex h-dvh items-center justify-center">
       <div className="flex flex-col items-center gap-4">
         <BrandMark className="h-12 w-12 animate-pulse" />
-        <span className="rule-label">{label}</span>
+        <span className="rule-label">{label}…</span>
       </div>
     </div>
   );
@@ -121,7 +123,7 @@ function AddChapterModal({
             onChange={(event) => setTitle(event.target.value)}
             placeholder={suggestedTitle}
             maxLength={200}
-            className="h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink placeholder:text-muted/65 focus:border-accent focus:ring-2 focus:ring-accent/15 focus:outline-none"
+            className="h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/15 focus:outline-none"
           />
         </label>
         <p className="text-[0.78rem] leading-relaxed text-muted">
@@ -149,10 +151,10 @@ function AddChapterModal({
 
 function WorkspaceError({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
-    <div className="paper-grain flex h-dvh flex-col items-center justify-center gap-4 px-6 text-center">
+    <main id="main-content" tabIndex={-1} className="paper-grain flex h-dvh flex-col items-center justify-center gap-4 px-6 text-center">
       <BrandMark className="h-12 w-12" />
       <h1 className="font-display text-[2rem] font-medium tracking-tight text-ink">Buku ini tidak dapat dibuka.</h1>
-      <p className="max-w-md text-[0.88rem] text-ink-soft">{message}</p>
+      <p className="max-w-[28rem] text-[0.88rem] text-ink-soft">{message}</p>
       <div className="flex gap-2">
         <Link
           to="/"
@@ -162,7 +164,7 @@ function WorkspaceError({ message, onRetry }: { message: string; onRetry: () => 
         </Link>
         <Button onClick={onRetry}>Coba lagi</Button>
       </div>
-    </div>
+    </main>
   );
 }
 
@@ -210,6 +212,7 @@ export function BookWorkspacePage() {
 
   const follow = usePageFollow(`/api/books/${bookId}/page-map`, activePage, setActivePage, setActiveChapterId);
   const book = bookQuery.data ?? null;
+  useDocumentTitle(book ? `${book.title} — semai-tuai` : "Buku — semai-tuai");
   const chapters = useMemo(
     () => (book ? [...book.chapters].sort((a, b) => a.position - b.position) : []),
     [book],
@@ -411,6 +414,7 @@ export function BookWorkspacePage() {
 
   return (
     <div className="paper-grain flex h-dvh flex-col overflow-hidden">
+      <SkipLink />
       <header className="flex min-h-14 shrink-0 items-center justify-between gap-2 border-b border-line bg-surface px-2.5 py-2 sm:px-4">
         <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
           <Link
@@ -422,11 +426,11 @@ export function BookWorkspacePage() {
             <ArrowLeft className="h-4 w-4" />
           </Link>
           <BrandMark className="hidden h-8 w-8 shrink-0 sm:block" />
-          <div className="hidden min-w-0 md:block">
-            <div className="rule-label truncate">
+          <div className="min-w-0">
+            <div className="rule-label hidden truncate md:block">
               {languageLabel(book.language)}
             </div>
-            <h1 className="max-w-[14rem] truncate font-display text-[1.16rem] leading-tight font-semibold tracking-tight text-ink lg:max-w-[18rem]">
+            <h1 className="sr-only md:not-sr-only md:max-w-[14rem] md:truncate md:font-display md:text-[1.16rem] md:leading-tight md:font-semibold md:tracking-tight md:text-ink lg:max-w-[18rem]">
               {book.title}
             </h1>
           </div>
@@ -437,7 +441,7 @@ export function BookWorkspacePage() {
           {canEdit ? (
             <Button variant="ghost" size="sm" onClick={() => setGuestsOpen(true)} title="Penyuntingan tamu">
               <UserCheck className="h-4 w-4" />
-              <span className="hidden md:inline">Tamu</span>
+              <span className="sr-only md:not-sr-only">Tamu</span>
               {pendingReviews > 0 ? (
                 <span className="rounded-full bg-accent px-1.5 text-[0.65rem] text-surface">{pendingReviews}</span>
               ) : null}
@@ -493,13 +497,13 @@ export function BookWorkspacePage() {
         </div>
       ) : null}
 
-      <main className="min-h-0 flex-1">
+      <main id="main-content" tabIndex={-1} className="min-h-0 flex-1">
         {isDesktop ? (
           <Group orientation="horizontal" id="workspace-split" className="h-full">
             <Panel id="scan" defaultSize="46%" minSize="26%" className="h-full min-h-0 overflow-hidden">
               {scanPane}
             </Panel>
-            <Separator className="flex w-1.5 shrink-0 cursor-col-resize items-center justify-center bg-line transition-colors hover:bg-accent/45">
+            <Separator aria-label="Ubah lebar panel pindaian dan naskah" className="flex w-1.5 shrink-0 cursor-col-resize items-center justify-center bg-line transition-colors hover:bg-accent/45">
               <span className="block h-9 w-[3px] rounded-full bg-line-strong/80" />
             </Separator>
             <Panel id="manuscript" defaultSize="54%" minSize="32%" className="h-full min-h-0 overflow-hidden">
@@ -508,27 +512,29 @@ export function BookWorkspacePage() {
           </Group>
         ) : (
           <div className="flex h-full min-h-0 flex-col">
-            <div className="grid shrink-0 grid-cols-2 gap-1 border-b border-line bg-paper/80 p-1.5">
+            <div role="group" aria-label="Tampilan buku" className="grid shrink-0 grid-cols-2 gap-1 border-b border-line bg-paper/80 p-1.5">
               <button
                 type="button"
+                aria-pressed={mobileTab === "scan"}
                 onClick={() => setMobileTab("scan")}
                 className={cn(
                   "inline-flex h-9 items-center justify-center gap-2 rounded-lg text-[0.8rem] font-medium transition-colors",
                   mobileTab === "scan" ? "bg-ink text-surface shadow-sm" : "text-ink-soft hover:bg-surface",
                 )}
               >
-                <ScanLine className="h-3.5 w-3.5" />
+                <ScanLine className="h-3.5 w-3.5" aria-hidden="true" />
                 Pindaian
               </button>
               <button
                 type="button"
+                aria-pressed={mobileTab === "editor"}
                 onClick={() => setMobileTab("editor")}
                 className={cn(
                   "inline-flex h-9 items-center justify-center gap-2 rounded-lg text-[0.8rem] font-medium transition-colors",
                   mobileTab === "editor" ? "bg-ink text-surface shadow-sm" : "text-ink-soft hover:bg-surface",
                 )}
               >
-                <PenLine className="h-3.5 w-3.5" />
+                <PenLine className="h-3.5 w-3.5" aria-hidden="true" />
                 Naskah
               </button>
             </div>

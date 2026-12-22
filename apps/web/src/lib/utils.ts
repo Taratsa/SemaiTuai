@@ -5,7 +5,8 @@ export function cn(...inputs: ClassValue[]): string {
   return twMerge(clsx(inputs));
 }
 
-const CURSOR_COLORS = ["#b44622", "#3c5a48", "#2f5d8a", "#8a4f9e", "#b57d22", "#a33a55", "#2f7880", "#6b5b3e"];
+// All dark enough for white initials and caret labels to meet WCAG AA contrast.
+const CURSOR_COLORS = ["#b44622", "#3c5a48", "#2f5d8a", "#8a4f9e", "#80520b", "#a33a55", "#2f7880", "#6b5b3e"];
 
 export function colorForUser(seed: string): string {
   let hash = 0;

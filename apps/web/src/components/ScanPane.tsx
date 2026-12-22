@@ -141,6 +141,8 @@ function UploadDropzone({
               type="file"
               accept="application/pdf,.pdf"
               className="sr-only"
+              tabIndex={-1}
+              aria-label="Berkas PDF untuk diunggah"
               onChange={(event) => {
                 pick(event.target.files?.[0]);
                 event.target.value = "";
@@ -230,7 +232,7 @@ export function ScanPane({
   if (sourceFile.status === "failed") {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-4 overflow-y-auto p-5">
-        <div className="w-full max-w-md rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[0.82rem] leading-relaxed text-red-800">
+        <div role="alert" className="w-full max-w-md rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[0.82rem] leading-relaxed text-red-800">
           <div className="font-semibold">PDF ini tidak dapat diproses.</div>
           <div className="mt-1 break-words">{sourceFile.error || "Berkas mungkin rusak atau dilindungi kata sandi."}</div>
         </div>
@@ -352,6 +354,7 @@ export function ScanPane({
             type="button"
             onClick={() => setZoom(1)}
             title="Pas dengan panel"
+            aria-label={`${Math.round(zoom * 100)}% — pas dengan panel`}
             className="min-w-[3rem] rounded-md px-1.5 py-1 font-mono text-[0.69rem] text-ink-soft transition-colors hover:bg-paper"
           >
             {Math.round(zoom * 100)}%
@@ -392,10 +395,10 @@ export function ScanPane({
         </div>
       ) : null}
       {cropError ? (
-        <div className="border-b border-red-200 bg-red-50 px-4 py-2 text-[0.8rem] text-red-800">{cropError}</div>
+        <div role="alert" className="border-b border-red-200 bg-red-50 px-4 py-2 text-[0.8rem] text-red-800">{cropError}</div>
       ) : null}
 
-      <div className="min-h-0 flex-1 overflow-auto">
+      <div role="region" aria-label="Area pindaian" tabIndex={0} className="min-h-0 flex-1 overflow-auto">
         <div className="flex min-h-full min-w-full justify-center p-4 sm:p-6">
           <div
             className="relative h-fit shrink-0"

@@ -43,8 +43,13 @@ export function ChangelogPage() {
           <Link to="/riwayat" search={{}} className="font-medium text-accent-dark underline">Tampilkan semua buku</Link>
         </p>
       ) : null}
-      {log.isPending ? <LoaderCircle className="mt-10 h-5 w-5 animate-spin text-accent" /> : null}
-      {log.isError ? <p className="mt-10 text-sm text-red-800">{readErrorMessage(log.error)}</p> : null}
+      {log.isPending ? (
+        <p role="status" className="mt-10 flex items-center gap-2 text-sm text-muted">
+          <LoaderCircle className="h-5 w-5 animate-spin text-accent" aria-hidden="true" />
+          Memuat riwayat…
+        </p>
+      ) : null}
+      {log.isError ? <p role="alert" className="mt-10 text-sm text-red-800">{readErrorMessage(log.error)}</p> : null}
       {log.data && entries.length === 0 ? <p className="mt-10 text-sm text-muted">Belum ada perubahan pada buku yang dipublikasikan.</p> : null}
       {days.map(([label, list]) => (
         <section key={label} className="mt-8">

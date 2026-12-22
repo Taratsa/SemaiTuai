@@ -23,10 +23,22 @@ function tailscaleForward(ip: string): Plugin {
   };
 }
 
+/** In dev only, load the axe-core audit hook; production builds never see this module. */
+function axeDevAudit(): Plugin {
+  return {
+    name: "axe-dev-audit",
+    apply: "serve",
+    transformIndexHtml() {
+      return [{ tag: "script", attrs: { type: "module", src: "/src/lib/a11y-dev.ts" }, injectTo: "body" }];
+    },
+  };
+}
+
 export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    axeDevAudit(),
     ...(process.env.TAILSCALE_IP ? [tailscaleForward(process.env.TAILSCALE_IP)] : []),
   ],
   server: {

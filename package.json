@@ -15,6 +15,7 @@
     "build:web": "bun run --cwd apps/web build",
     "typecheck": "bunx tsc --noEmit -p tsconfig.json",
     "test": "bun test",
+    "a11y": "bun run scripts/a11y.ts",
     "db:generate": "bun run --cwd packages/db db:generate",
     "db:migrate": "bun run --cwd packages/db db:migrate",
     "infra:up": "docker compose up -d postgres redis",
@@ -26,6 +27,8 @@
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "auth": "1.7.31",
+    "axe-core": "4.14.1",
+    "playwright": "1.61.1",
     "typescript": "^7.1.2"
   }
 }

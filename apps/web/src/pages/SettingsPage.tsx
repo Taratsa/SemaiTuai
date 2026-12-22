@@ -7,8 +7,10 @@ import { toast } from "sonner";
 import { PublicNav } from "../components/PublicNav";
 import { Brand } from "../components/Brand";
 import { Button } from "../components/Button";
+import { SkipLink } from "../components/SkipLink";
 import { authClient } from "../lib/auth-client";
 import { ROLE_HINTS, ROLE_LABELS, toRole } from "@semai-tuai/shared/permissions";
+import { useDocumentTitle } from "../lib/use-document-title";
 import { cn, readErrorMessage } from "../lib/utils";
 
 const INPUT = "h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink focus:border-accent focus:outline-none";
@@ -345,6 +347,7 @@ function Accounts({ currentUserId }: { currentUserId: string }) {
 }
 
 export function SettingsPage() {
+  useDocumentTitle("Pengaturan — semai-tuai");
   const navigate = useNavigate();
   const { data: session, isPending } = authClient.useSession();
 
@@ -352,10 +355,18 @@ export function SettingsPage() {
     if (!isPending && !session) void navigate({ to: "/login", search: { next: "/settings" } });
   }, [isPending, session, navigate]);
 
-  if (!session) return <div className="flex h-dvh items-center justify-center"><LoaderCircle className="h-5 w-5 animate-spin" /></div>;
+  if (!session) {
+    return (
+      <div role="status" className="flex h-dvh items-center justify-center">
+        <LoaderCircle className="h-5 w-5 animate-spin" aria-hidden="true" />
+        <span className="sr-only">Memuat pengaturan…</span>
+      </div>
+    );
+  }
   const { user } = session;
   return (
     <div className="paper-grain min-h-dvh">
+      <SkipLink />
       <header className="mx-auto flex max-w-2xl items-center justify-between px-5 py-5">
         <Brand />
         <PublicNav />
@@ -363,7 +374,7 @@ export function SettingsPage() {
           <ArrowLeft className="h-4 w-4" /> Kembali ke daftar buku
         </Link>
       </header>
-      <main className="mx-auto max-w-2xl space-y-5 px-5 pb-16">
+      <main id="main-content" tabIndex={-1} className="mx-auto max-w-2xl space-y-5 px-5 pb-16">
         <h1 className="font-display text-[2.4rem] font-medium text-ink">Pengaturan</h1>
         <Profile name={user.name} email={user.email} />
         <Password />

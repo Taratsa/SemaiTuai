@@ -10,7 +10,7 @@
   --color-surface: #fffdf8;
   --color-ink: #1d1a16;
   --color-ink-soft: #4f463b;
-  --color-muted: #7a6f62;
+  --color-muted: #6b6054;
   --color-line: #ddd3c3;
   --color-line-strong: #c6b8a4;
   --color-accent: #b44622;
@@ -18,7 +18,7 @@
   --color-accent-soft: #f7e4d8;
   --color-moss: #3c5a48;
   --color-moss-soft: #e1ebe3;
-  --color-amber: #b57d22;
+  --color-amber: #80520b;
   --color-amber-soft: #f7ecd5;
 }
 
@@ -52,6 +52,29 @@ input,
 select,
 textarea {
   outline-color: var(--color-accent);
+}
+
+/* Keep a visible keyboard focus ring even where components remove the browser default outline. */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
+[tabindex]:not([tabindex="-1"]):focus-visible {
+  outline: 2px solid var(--color-accent) !important;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 button {

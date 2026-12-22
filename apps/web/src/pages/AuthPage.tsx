@@ -4,7 +4,9 @@ import { ArrowRight, Eye, EyeOff, LoaderCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Brand, BrandMark } from "../components/Brand";
 import { Button } from "../components/Button";
+import { SkipLink } from "../components/SkipLink";
 import { authClient } from "../lib/auth-client";
+import { useDocumentTitle } from "../lib/use-document-title";
 
 const FEATURES = [
   {
@@ -29,9 +31,10 @@ function safeNext(value: unknown): string | undefined {
 }
 
 const inputClass =
-  "h-11 w-full rounded-lg border border-line-strong bg-surface px-3.5 text-sm text-ink placeholder:text-muted/65 transition-[border-color,box-shadow] focus:border-accent focus:ring-2 focus:ring-accent/15 focus:outline-none";
+  "h-11 w-full rounded-lg border border-line-strong bg-surface px-3.5 text-sm text-ink placeholder:text-muted transition-[border-color,box-shadow] focus:border-accent focus:ring-2 focus:ring-accent/15 focus:outline-none";
 
 export function AuthPage() {
+  useDocumentTitle("Masuk — semai-tuai");
   const navigate = useNavigate();
   const search = useSearch({ strict: false }) as { next?: unknown };
   const next = safeNext(search.next);
@@ -101,6 +104,7 @@ export function AuthPage() {
 
   return (
     <div className="grid min-h-screen bg-paper lg:grid-cols-[1.04fr_0.96fr]">
+      <SkipLink />
       <aside className="relative hidden flex-col justify-between overflow-hidden bg-ink px-12 py-12 text-paper lg:flex xl:px-16 xl:py-14">
         <div
           className="pointer-events-none absolute inset-0 opacity-70"
@@ -130,23 +134,23 @@ export function AuthPage() {
             <div className="font-display text-[1.55rem] leading-none font-semibold tracking-[-0.02em] text-paper">
               semai-tuai
             </div>
-            <div className="mt-1.5 font-mono text-[0.64rem] tracking-[0.18em] text-paper/45 uppercase">
+            <div className="mt-1.5 font-mono text-[0.64rem] tracking-[0.18em] text-paper/70 uppercase">
               PDF pindaian → EPUB
             </div>
           </div>
         </div>
 
         <div className="relative max-w-[31rem]">
-          <div className="mb-6 flex items-center gap-3 font-mono text-[0.68rem] tracking-[0.18em] text-paper/50 uppercase">
+          <div className="mb-6 flex items-center gap-3 font-mono text-[0.68rem] tracking-[0.18em] text-paper/70 uppercase">
             <span className="h-px w-8 bg-accent" />
             Penerbitan kolaboratif
           </div>
-          <h1 className="font-display text-[clamp(2.8rem,4.5vw,4.35rem)] leading-[0.98] font-medium tracking-[-0.03em] text-paper">
+          <p className="font-display text-[clamp(2.8rem,4.5vw,4.35rem)] leading-[0.98] font-medium tracking-[-0.03em] text-paper">
             Halaman pindaian masuk.
             <br />
             <em className="text-[#e9b59c]">Buku</em> jadi keluar.
-          </h1>
-          <p className="mt-6 max-w-md text-[0.95rem] leading-relaxed text-paper/62">
+          </p>
+          <p className="mt-6 max-w-md text-[0.95rem] leading-relaxed text-paper/75">
             Tempat yang tenang dan fokus untuk mengubah tumpukan pindaian PDF menjadi EPUB yang rapi — bab demi
             bab, bersama-sama.
           </p>
@@ -158,23 +162,23 @@ export function AuthPage() {
               <span className="font-mono text-[0.66rem] tracking-[0.12em] text-[#e9b59c]/80">{feature.n}</span>
               <div>
                 <div className="text-[0.86rem] font-medium text-paper/90">{feature.title}</div>
-                <div className="mt-0.5 text-[0.78rem] leading-relaxed text-paper/45">{feature.body}</div>
+                <div className="mt-0.5 text-[0.78rem] leading-relaxed text-paper/70">{feature.body}</div>
               </div>
             </div>
           ))}
         </div>
       </aside>
 
-      <main className="paper-grain relative flex flex-col px-6 py-8 sm:px-10 lg:px-14 lg:py-12 xl:px-20">
+      <main id="main-content" tabIndex={-1} className="paper-grain relative flex flex-col px-6 py-8 sm:px-10 lg:px-14 lg:py-12 xl:px-20">
         <div className="lg:hidden">
           <Brand />
         </div>
 
         <div className="mx-auto flex w-full max-w-[25rem] flex-1 flex-col justify-center py-12">
           <div className="rule-label mb-3">Selamat datang kembali</div>
-          <h2 className="font-display text-[2.45rem] leading-[1.02] font-medium tracking-[-0.025em] text-ink">
+          <h1 className="font-display text-[2.45rem] leading-[1.02] font-medium tracking-[-0.025em] text-ink">
             {secondStep ? "Satu langkah lagi." : "Lanjutkan pekerjaan Anda."}
-          </h2>
+          </h1>
           <p className="mt-3 text-[0.92rem] leading-relaxed text-ink-soft">
             Masuk untuk terus menyunting, meninjau, dan membuat buku.
           </p>
@@ -225,6 +229,7 @@ export function AuthPage() {
                   type="button"
                   onClick={() => setShowPassword((visible) => !visible)}
                   aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
+                  aria-pressed={showPassword}
                   className="absolute top-1/2 right-2.5 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-muted transition-colors hover:bg-paper hover:text-ink"
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -253,7 +258,7 @@ export function AuthPage() {
             Ingin punya akun? Hubungi <a className="font-medium text-accent-dark underline" href="mailto:redaksi@taratsa.id">redaksi@taratsa.id</a>.
           </p>
 
-          <div className="mt-10 flex items-center gap-3 text-[0.72rem] text-muted">
+          <div className="mt-10 flex items-center gap-3 text-[0.72rem] text-muted" aria-hidden="true">
             <span className="h-px flex-1 bg-line" />
             <span>Markdown masuk. EPUB 3 keluar.</span>
             <span className="h-px flex-1 bg-line" />

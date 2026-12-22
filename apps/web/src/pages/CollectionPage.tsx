@@ -46,8 +46,13 @@ export function CollectionPage() {
   ];
   return (
     <PublicShell title="Koleksi" intro="Karya yang sedang dikerjakan dan yang sudah selesai. Buku yang terbuka bisa dibantu siapa saja dengan mencantumkan nama; setiap usulan ditinjau editor.">
-      {collection.isPending ? <LoaderCircle className="mt-10 h-5 w-5 animate-spin text-accent" /> : null}
-      {collection.isError ? <p className="mt-10 text-sm text-red-800">{readErrorMessage(collection.error)}</p> : null}
+      {collection.isPending ? (
+        <p role="status" className="mt-10 flex items-center gap-2 text-sm text-muted">
+          <LoaderCircle className="h-5 w-5 animate-spin text-accent" aria-hidden="true" />
+          Memuat koleksi…
+        </p>
+      ) : null}
+      {collection.isError ? <p role="alert" className="mt-10 text-sm text-red-800">{readErrorMessage(collection.error)}</p> : null}
       {collection.data
         ? sections.map((section) => (
             <section key={section.title} className="mt-10">

@@ -36,8 +36,15 @@ export function Review({ id, onDone }: { id: string; onDone: () => void }) {
     gcTime: 0,
   });
 
-  if (review.isError) return <p className="p-3 text-[0.8rem] text-red-800">{readErrorMessage(review.error)}</p>;
-  if (!review.data) return <LoaderCircle className="m-3 h-4 w-4 animate-spin" />;
+  if (review.isError) return <p role="alert" className="p-3 text-[0.8rem] text-red-800">{readErrorMessage(review.error)}</p>;
+  if (!review.data) {
+    return (
+      <p role="status" className="m-3 flex items-center gap-2 text-[0.78rem] text-muted">
+        <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
+        Memuat usulan…
+      </p>
+    );
+  }
   const { current, result, conflict } = review.data;
 
   async function decide(decision: "approve" | "reject") {

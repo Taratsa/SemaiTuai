@@ -3,6 +3,8 @@ import { ArrowRight, BookOpenCheck, FileUp, ShieldCheck, UserCheck, Users, PenLi
 import { PublicNav } from "../components/PublicNav";
 import { Brand } from "../components/Brand";
 import { AccountContact } from "../components/Contact";
+import { SkipLink } from "../components/SkipLink";
+import { useDocumentTitle } from "../lib/use-document-title";
 
 const CTA = "inline-flex h-11 items-center gap-2 rounded-lg px-5 text-sm font-medium transition-colors";
 
@@ -22,8 +24,10 @@ const FEATURES = [
 ];
 
 export function LandingPage() {
+  useDocumentTitle("semai-tuai — dari halaman pindaian ke EPUB jadi");
   return (
     <div className="paper-grain min-h-dvh">
+      <SkipLink />
       <header className="mx-auto flex max-w-5xl items-center justify-between px-5 py-5 sm:px-8">
         <Brand />
         <PublicNav className="ml-auto mr-3" />
@@ -32,7 +36,7 @@ export function LandingPage() {
         </Link>
       </header>
 
-      <main className="mx-auto max-w-5xl px-5 pb-20 sm:px-8">
+      <main id="main-content" tabIndex={-1} className="mx-auto max-w-5xl px-5 pb-20 sm:px-8">
         <section className="py-14 sm:py-24">
           <div className="rule-label mb-4">Studio PDF → EPUB</div>
           <h1 className="max-w-3xl font-display text-[clamp(2.6rem,6vw,4.6rem)] leading-[1.02] font-medium tracking-[-0.03em] text-ink">
@@ -68,7 +72,8 @@ export function LandingPage() {
           ))}
         </section>
 
-        <section className="mt-16 grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+        <section aria-labelledby="fitur-heading" className="mt-16 grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+          <h2 id="fitur-heading" className="sr-only">Fitur utama</h2>
           {FEATURES.map(({ icon: Icon, title, body }) => (
             <div key={title}>
               <Icon className="h-5 w-5 text-accent" />
