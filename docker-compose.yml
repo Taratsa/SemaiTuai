@@ -1,0 +1,116 @@
+name: semai-tuai
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: semai_tuai
+      POSTGRES_PASSWORD: semai_tuai
+      POSTGRES_DB: semai_tuai
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - semai-tuai_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U semai_tuai -d semai_tuai"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:56379:6379"
+    volumes:
+      - semai-tuai_redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build:
+      context: .
+      target: api
+    restart: unless-stopped
+    environment: &app-env
+      NODE_ENV: production
+      # Inside the container network only; published ports are restricted below.
+      BIND_HOST: 0.0.0.0
+      API_PORT: "3401"
+      COLLAB_PORT: "3402"
+      WEB_ORIGIN: ${APP_URL:-http://localhost:8480}
+      TRUSTED_ORIGINS: http://localhost:${WEB_PORT:-8480},http://127.0.0.1:${WEB_PORT:-8480},http://${TAILSCALE_IP:?TAILSCALE_IP must be set in .env (tailscale ip -4)}:${WEB_PORT:-8480},${EXTRA_ORIGINS:-}
+      BETTER_AUTH_URL: ${APP_URL:-http://localhost:8480}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?BETTER_AUTH_SECRET must be set in .env}
+      INTERNAL_SECRET: ${INTERNAL_SECRET:?INTERNAL_SECRET must be set in .env}
+      DATABASE_URL: postgres://semai_tuai:semai_tuai@postgres:5432/semai_tuai
+      REDIS_URL: redis://redis:6379
+      STORAGE_DIR: /data
+      COLLAB_INTERNAL_URL: http://collab:3402
+      MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:-524288000}
+    volumes:
+      - semai-tuai_media:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  collab:
+    build:
+      context: .
+      target: collab
+    restart: unless-stopped
+    environment:
+      <<: *app-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: .
+      target: worker
+    restart: unless-stopped
+    environment:
+      <<: *app-env
+      PANDOC_BIN: pandoc
+    volumes:
+      - semai-tuai_media:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      target: web
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8480}:80"
+      - "${TAILSCALE_IP}:${WEB_PORT:-8480}:80"
+    depends_on:
+      - api
+      - collab
+
+  # Public access through Cloudflare. Route the tunnel's public hostname to http://web:80.
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    profiles: [tunnel]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on:
+      - web
+
+volumes:
+  semai-tuai_postgres:
+  semai-tuai_redis:
+  semai-tuai_media:

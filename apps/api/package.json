@@ -1,0 +1,24 @@
+{
+  "name": "@semai-tuai/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun --hot src/index.ts",
+    "start": "bun src/index.ts"
+  },
+  "dependencies": {
+    "@semai-tuai/auth": "workspace:*",
+    "@semai-tuai/db": "workspace:*",
+    "@semai-tuai/editor-schema": "workspace:*",
+    "@semai-tuai/shared": "workspace:*",
+    "@semai-tuai/storage": "workspace:*",
+    "bullmq": "^6.9.0",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^5.0.5",
+    "ioredis": "^6.2.0",
+    "node-diff3": "^4.0.0",
+    "sharp": "^0.34.0",
+    "zod": "^4.6.7"
+  }
+}

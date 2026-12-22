@@ -1,0 +1,21 @@
+{
+  "name": "@semai-tuai/collab",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun --hot src/index.ts",
+    "start": "bun src/index.ts"
+  },
+  "dependencies": {
+    "@hocuspocus/server": "^4.11.0",
+    "@semai-tuai/auth": "workspace:*",
+    "@semai-tuai/db": "workspace:*",
+    "@semai-tuai/editor-schema": "workspace:*",
+    "@semai-tuai/shared": "workspace:*",
+    "crossws": "^0.4.17",
+    "drizzle-orm": "^0.45.4",
+    "yjs": "^13.6.33",
+    "zod": "^4.6.7"
+  }
+}

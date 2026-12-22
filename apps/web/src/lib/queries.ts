@@ -1,0 +1,43 @@
+import { useQuery } from "@tanstack/react-query";
+import type { BookDetail, BookSummary, BuildSummary } from "@semai-tuai/shared";
+import { apiFetch } from "./api";
+
+export function useBooks(organizationId: string | null) {
+  return useQuery({
+    queryKey: ["books", organizationId],
+    queryFn: () =>
+      apiFetch<{ books: BookSummary[] }>(`/api/books?organizationId=${encodeURIComponent(organizationId ?? "")}`).then(
+        (response) => response.books,
+      ),
+    enabled: Boolean(organizationId),
+  });
+}
+
+export function useBook(bookId: string) {
+  return useQuery({
+    queryKey: ["book", bookId],
+    queryFn: () =>
+      apiFetch<{ book: BookDetail }>(`/api/books/${bookId}`).then((response) => response.book),
+    enabled: Boolean(bookId),
+    refetchInterval: (query) => {
+      const book = query.state.data;
+      const sourceBusy =
+        book?.sourceFile?.status === "processing" || book?.sourceFile?.status === "uploaded";
+      const buildBusy = book?.latestBuild?.status === "queued" || book?.latestBuild?.status === "running";
+      return sourceBusy || buildBusy ? 1500 : false;
+    },
+  });
+}
+
+export function useBuilds(bookId: string, enabled = true) {
+  return useQuery({
+    queryKey: ["builds", bookId],
+    queryFn: () =>
+      apiFetch<{ builds: BuildSummary[] }>(`/api/books/${bookId}/builds`).then((response) => response.builds),
+    enabled: Boolean(bookId) && enabled,
+    refetchInterval: (query) => {
+      const builds = query.state.data;
+      return builds?.some((build) => build.status === "queued" || build.status === "running") ? 1200 : false;
+    },
+  });
+}

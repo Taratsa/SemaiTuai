@@ -1,0 +1,49 @@
+import { handleAuthRequest } from "@semai-tuai/auth";
+import { APP_NAME } from "@semai-tuai/shared";
+import { Hono } from "hono";
+import { config } from "./config";
+import { HttpError } from "./http";
+import { assetRoutes } from "./routes/assets";
+import { bookRoutes } from "./routes/books";
+import { buildRoutes } from "./routes/builds";
+import { accountRoutes } from "./routes/accounts";
+import { publicRoutes } from "./routes/public";
+import { guestRoutes } from "./routes/guest";
+import { sessionRoutes } from "./routes/session";
+import { sourceRoutes } from "./routes/sources";
+
+// Default validation messages reach users through readJson.
+
+export const app = new Hono();
+
+app.all("/api/auth/*", (c) => handleAuthRequest(c.req.raw));
+app.route("/api", sessionRoutes);
+app.route("/api", bookRoutes);
+app.route("/api", sourceRoutes);
+app.route("/api", assetRoutes);
+app.route("/api", buildRoutes);
+app.route("/api", guestRoutes);
+app.route("/api", publicRoutes);
+app.route("/api", accountRoutes);
+
+app.notFound((c) => c.json({ error: "Tidak ditemukan" }, 404));
+
+app.onError((error, c) => {
+  if (error instanceof HttpError) {
+    return c.json({ error: error.message }, error.status);
+  }
+  console.error("[api] unhandled error", error);
+  return c.json({ error: "Terjadi kesalahan pada server" }, 500);
+});
+
+const server = {
+  hostname: config.host,
+  port: config.apiPort,
+  fetch: app.fetch,
+  idleTimeout: 60,
+  maxRequestBodySize: config.maxUploadBytes + 2 * 1024 * 1024,
+};
+
+console.log(`[api] ${APP_NAME} API listening on http://localhost:${config.apiPort}`);
+
+export default server;

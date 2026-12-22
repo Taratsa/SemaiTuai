@@ -1,0 +1,23 @@
+{
+  "name": "@semai-tuai/db",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./schema": "./src/schema/index.ts"
+  },
+  "scripts": {
+    "db:generate": "bun --env-file=../../.env ./node_modules/drizzle-kit/bin.cjs generate",
+    "db:migrate": "bun --env-file=../../.env src/migrate.ts"
+  },
+  "dependencies": {
+    "@semai-tuai/shared": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.16.0",
+    "drizzle-kit": "^0.31.11"
+  }
+}

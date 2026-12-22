@@ -1,0 +1,18 @@
+{
+  "name": "@semai-tuai/auth",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./tokens": "./src/tokens.ts"
+  },
+  "dependencies": {
+    "@better-auth/drizzle-adapter": "^1.7.31",
+    "@better-auth/i18n": "^1.7.31",
+    "@semai-tuai/db": "workspace:*",
+    "@semai-tuai/shared": "workspace:*",
+    "better-auth": "^1.7.31",
+    "drizzle-orm": "^0.45.4"
+  }
+}

@@ -1,0 +1,313 @@
+import type { ReactNode } from "react";
+import { assetIdFromSrc } from "@semai-tuai/shared";
+import Image from "@tiptap/extension-image";
+import { NodeViewWrapper, ReactNodeViewRenderer, useEditorState, type Editor, type NodeViewProps } from "@tiptap/react";
+import { ArrowLeft, Asterisk, Bold, BookmarkPlus, ChevronLeft, ChevronRight, CircleHelp, Code2, Italic, Link2, List, ListOrdered, Minus, Quote, Redo2, Undo2, Unlink2, X } from "lucide-react";
+import { useTextPage, type PageFollow } from "../lib/follow-page";
+import { cn } from "../lib/utils";
+
+/** Image node that resolves `asset://<id>` sources through the caller's URL builder. */
+export function createAssetImage(assetUrl: (assetId: string) => string) {
+  function AssetImageView({ node }: NodeViewProps) {
+    const rawSrc = typeof node.attrs.src === "string" ? node.attrs.src : "";
+    const assetId = assetIdFromSrc(rawSrc);
+    const resolved = assetId ? assetUrl(assetId) : rawSrc;
+    const alt = typeof node.attrs.alt === "string" ? node.attrs.alt : "";
+    const caption = typeof node.attrs.title === "string" ? node.attrs.title : "";
+    return (
+      <NodeViewWrapper as="figure" className="tb-figure" data-drag-handle>
+        <img src={resolved} alt={alt} draggable={false} />
+        {caption ? <figcaption>{caption}</figcaption> : null}
+      </NodeViewWrapper>
+    );
+  }
+
+  return Image.extend({
+    addNodeView() {
+      return ReactNodeViewRenderer(AssetImageView);
+    },
+  });
+}
+
+function ToolButton({
+  onClick,
+  disabled,
+  active = false,
+  title,
+  children,
+}: {
+  onClick: () => void;
+  disabled?: boolean;
+  active?: boolean;
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      title={title}
+      aria-label={title}
+      aria-pressed={active}
+      disabled={disabled}
+      onClick={onClick}
+      className={cn(
+        "flex h-8 min-w-8 items-center justify-center gap-1 rounded-md px-1.5 text-[0.78rem] font-medium text-ink-soft transition-colors hover:bg-paper hover:text-ink disabled:pointer-events-none disabled:opacity-35",
+        active && "bg-accent-soft text-accent-dark hover:bg-accent-soft hover:text-accent-dark",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+const STYLES = [
+  { value: "0", label: "Teks biasa" },
+  { value: "1", label: "Judul bab (H1)" },
+  { value: "2", label: "Subjudul (H2)" },
+  { value: "3", label: "Sub-subjudul (H3)" },
+] as const;
+
+const HELP = [
+  ["Judul bab", "ketik # lalu spasi", "Ctrl+Alt+1"],
+  ["Subjudul", "ketik ## lalu spasi", "Ctrl+Alt+2"],
+  ["Teks biasa", "pilih di menu gaya", "Ctrl+Alt+0"],
+  ["Tebal", "**kata**", "Ctrl+B"],
+  ["Miring", "*kata*", "Ctrl+I"],
+  ["Catatan akhir", "tombol Catatan", ""],
+  ["Daftar", "ketik - atau 1. lalu spasi", ""],
+  ["Kutipan", "ketik > lalu spasi", ""],
+  ["Garis pemisah", "ketik ---", ""],
+  ["Urungkan", "", "Ctrl+Z"],
+];
+
+export function EditorToolbar({ editor }: { editor: Editor }) {
+  const state = useEditorState({
+    editor,
+    selector: ({ editor: instance }) => ({
+      style: instance.isActive("heading") ? String(instance.getAttributes("heading").level) : "0",
+      bold: instance.isActive("bold"),
+      italic: instance.isActive("italic"),
+      bulletList: instance.isActive("bulletList"),
+      orderedList: instance.isActive("orderedList"),
+      blockquote: instance.isActive("blockquote"),
+      codeBlock: instance.isActive("codeBlock"),
+      link: instance.isActive("link"),
+      canUndo: instance.can().undo(),
+      canRedo: instance.can().redo(),
+    }),
+  });
+
+  const setStyle = (value: string) => {
+    const chain = editor.chain().focus();
+    if (value === "0") chain.setParagraph().run();
+    else chain.setHeading({ level: Number(value) as 1 | 2 | 3 }).run();
+  };
+
+  const setLink = () => {
+    const previous = editor.getAttributes("link").href;
+    const href = window.prompt("URL tautan", typeof previous === "string" ? previous : "https://");
+    if (href === null) return;
+    if (href.trim() === "") editor.chain().focus().extendMarkRange("link").unsetLink().run();
+    else editor.chain().focus().extendMarkRange("link").setLink({ href: href.trim() }).run();
+  };
+
+  return (
+    <div className="flex flex-wrap items-center gap-0.5 border-b border-line bg-surface/85 px-3 py-1.5">
+      <select
+        aria-label="Gaya teks"
+        value={state.style}
+        onChange={(event) => setStyle(event.target.value)}
+        className="h-8 rounded-md border border-line-strong bg-surface px-2 text-[0.8rem] font-medium text-ink focus:border-accent focus:outline-none"
+      >
+        {STYLES.map((style) => (
+          <option key={style.value} value={style.value}>{style.label}</option>
+        ))}
+        {Number(state.style) > 3 ? <option value={state.style}>Judul tingkat {state.style}</option> : null}
+      </select>
+      <span className="mx-1 h-5 w-px bg-line" />
+      <ToolButton title="Tebal (Ctrl+B)" active={state.bold} onClick={() => editor.chain().focus().toggleBold().run()}>
+        <Bold className="h-4 w-4" />
+      </ToolButton>
+      <ToolButton title="Miring (Ctrl+I)" active={state.italic} onClick={() => editor.chain().focus().toggleItalic().run()}>
+        <Italic className="h-4 w-4" />
+      </ToolButton>
+      <ToolButton title="Tautan" active={state.link} onClick={setLink}>
+        <Link2 className="h-4 w-4" />
+      </ToolButton>
+      <button
+        type="button"
+        title="Tambah catatan akhir di posisi kursor"
+        onClick={() => editor.chain().insertContent({ type: "footnote", attrs: { text: "" } }).run()}
+        className="flex h-8 items-center gap-1 rounded-md px-1.5 text-[0.76rem] font-medium text-ink-soft hover:bg-paper hover:text-ink"
+      >
+        <Asterisk className="h-4 w-4" /> Catatan
+      </button>
+      <span className="mx-1 h-5 w-px bg-line" />
+      <ToolButton title="Daftar berpoin" active={state.bulletList} onClick={() => editor.chain().focus().toggleBulletList().run()}>
+        <List className="h-4 w-4" />
+      </ToolButton>
+      <ToolButton title="Daftar bernomor" active={state.orderedList} onClick={() => editor.chain().focus().toggleOrderedList().run()}>
+        <ListOrdered className="h-4 w-4" />
+      </ToolButton>
+      <ToolButton title="Kutipan" active={state.blockquote} onClick={() => editor.chain().focus().toggleBlockquote().run()}>
+        <Quote className="h-4 w-4" />
+      </ToolButton>
+      <ToolButton title="Blok kode" active={state.codeBlock} onClick={() => editor.chain().focus().toggleCodeBlock().run()}>
+        <Code2 className="h-4 w-4" />
+      </ToolButton>
+      <ToolButton title="Garis pemisah" onClick={() => editor.chain().focus().setHorizontalRule().run()}>
+        <Minus className="h-4 w-4" />
+      </ToolButton>
+      <span className="mx-1 h-5 w-px bg-line" />
+      <ToolButton title="Urungkan (Ctrl+Z)" disabled={!state.canUndo} onClick={() => editor.chain().focus().undo().run()}>
+        <Undo2 className="h-4 w-4" />
+      </ToolButton>
+      <ToolButton title="Ulangi (Ctrl+Shift+Z)" disabled={!state.canRedo} onClick={() => editor.chain().focus().redo().run()}>
+        <Redo2 className="h-4 w-4" />
+      </ToolButton>
+      <details className="relative ml-auto">
+        <summary className="flex h-8 cursor-pointer list-none items-center gap-1 rounded-md px-2 text-[0.76rem] font-medium text-ink-soft hover:bg-paper">
+          <CircleHelp className="h-4 w-4" /> Bantuan
+        </summary>
+        <div className="absolute right-0 z-20 mt-1 w-80 rounded-xl border border-line bg-surface p-3 text-[0.76rem] shadow-lg">
+          <table className="w-full">
+            <tbody>
+              {HELP.map(([what, type, keys]) => (
+                <tr key={what}>
+                  <td className="py-1 pr-2 font-medium text-ink">{what}</td>
+                  <td className="py-1 pr-2 text-ink-soft">{type}</td>
+                  <td className="py-1 text-right font-mono text-[0.68rem] text-muted">{keys}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </div>
+  );
+}
+
+/**
+ * The text's own page position. It differs from the scan page on the left whenever
+ * the reader scrolls the text or unlinks the two.
+ */
+export function PageBar({ editor, chapterId, activePage, pageCount, follow }: {
+  editor: Editor;
+  chapterId: string;
+  /** The page the scan pane is showing. */
+  activePage: number;
+  pageCount: number;
+  follow: PageFollow;
+}) {
+  const found = useTextPage(editor, chapterId, follow.map);
+  if (pageCount === 0) return null;
+  const textPage = found ?? activePage;
+  const goTo = (page: number) => {
+    follow.jump(page);
+    if (follow.linked) follow.showScan(page);
+  };
+  const arrow = "flex h-8 w-8 items-center justify-center rounded-md border border-line bg-surface text-ink hover:bg-paper disabled:pointer-events-none disabled:opacity-35";
+  const pill = "inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-[0.74rem] font-medium";
+  return (
+    <div className="flex flex-wrap items-center gap-2 border-b border-line bg-paper/70 px-3 py-1.5">
+      <span className="text-[0.72rem] font-semibold tracking-wide text-muted uppercase">Teks</span>
+      <button type="button" className={arrow} aria-label="Teks halaman sebelumnya" disabled={textPage <= 1} onClick={() => goTo(textPage - 1)}>
+        <ChevronLeft className="h-3.5 w-3.5" />
+      </button>
+      <select
+        aria-label="Halaman teks"
+        value={textPage}
+        onChange={(event) => goTo(Number(event.target.value))}
+        className="h-8 rounded-md border border-line-strong bg-surface px-2 text-[0.78rem] text-ink"
+      >
+        {Array.from({ length: pageCount }, (_, index) => (
+          <option key={index} value={index + 1}>Hal. {index + 1}</option>
+        ))}
+      </select>
+      <button type="button" className={arrow} aria-label="Teks halaman berikutnya" disabled={textPage >= pageCount} onClick={() => goTo(textPage + 1)}>
+        <ChevronRight className="h-3.5 w-3.5" />
+      </button>
+      <button
+        type="button"
+        aria-pressed={follow.linked}
+        title={follow.linked ? "Teks mengikuti saat halaman pindaian diganti. Klik untuk melepas." : "Teks dan pindaian bergerak sendiri-sendiri. Klik untuk menautkan."}
+        onClick={() => follow.setLinked(!follow.linked)}
+        className={cn(pill, follow.linked ? "border-moss/30 bg-moss-soft text-moss" : "border-line bg-surface text-ink-soft")}
+      >
+        {follow.linked ? <Link2 className="h-3.5 w-3.5" /> : <Unlink2 className="h-3.5 w-3.5" />}
+        {follow.linked ? "Tertaut" : "Terpisah"}
+      </button>
+      {found !== null && found !== activePage ? (
+        <button type="button" onClick={() => follow.showScan(found)} className={cn(pill, "border-amber/30 bg-amber-soft text-ink")}>
+          <ArrowLeft className="h-3.5 w-3.5" /> Pindaian di hal. {activePage}: samakan
+        </button>
+      ) : null}
+      {follow.missing ? <span role="status" className="text-[0.72rem] text-muted">Teks halaman itu tidak ditemukan</span> : null}
+      {editor.isEditable ? (
+        <button
+          type="button"
+          title="Tandai bahwa teks mulai dari halaman pindaian ini"
+          onClick={() => editor.chain().focus().insertContent({ type: "sourcePage", attrs: { page: activePage } }).run()}
+          className={cn(pill, "ml-auto border-accent/25 bg-accent-soft text-accent-dark hover:border-accent/45")}
+        >
+          <BookmarkPlus className="h-3.5 w-3.5" /> Tandai pindaian {activePage}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/** The chapter's endnotes, numbered in reading order; edits go straight into the shared manuscript. */
+export function NotesPanel({ editor }: { editor: Editor }) {
+  const notes = useEditorState({
+    editor,
+    selector: ({ editor: instance }) => {
+      const found: { pos: number; text: string }[] = [];
+      instance.state.doc.descendants((node, pos) => {
+        if (node.type.name === "footnote") found.push({ pos, text: String(node.attrs.text) });
+      });
+      return found;
+    },
+  });
+  if (notes.length === 0) return null;
+
+  const show = (pos: number) => {
+    const element = editor.view.nodeDOM(pos);
+    if (element instanceof Element) element.scrollIntoView({ block: "center", behavior: "smooth" });
+  };
+
+  return (
+    <details open className="shrink-0 border-t border-line bg-paper/70">
+      <summary className="cursor-pointer px-4 py-1.5 text-[0.76rem] font-medium text-ink">Catatan akhir ({notes.length})</summary>
+      <ol className="max-h-52 space-y-1.5 overflow-y-auto px-4 pb-3">
+        {notes.map((note, index) => (
+          <li key={index} className="flex items-start gap-2">
+            <button type="button" title="Lihat di naskah" onClick={() => show(note.pos)} className="mt-1 w-6 shrink-0 text-right font-mono text-[0.76rem] text-accent-dark hover:underline">
+              {index + 1}
+            </button>
+            <textarea
+              aria-label={`Isi catatan ${index + 1}`}
+              rows={2}
+              autoFocus={note.text === ""}
+              readOnly={!editor.isEditable}
+              value={note.text}
+              placeholder="Tulis isi catatan…"
+              onChange={(event) =>
+                editor.commands.command(({ tr }) => {
+                  tr.setNodeMarkup(note.pos, undefined, { text: event.target.value.replace(/\n/g, " ") });
+                  return true;
+                })
+              }
+              className="min-w-0 flex-1 resize-y rounded-md border border-line bg-surface px-2 py-1 text-[0.8rem] text-ink focus:border-accent focus:outline-none"
+            />
+            {editor.isEditable ? (
+              <button type="button" aria-label={`Hapus catatan ${index + 1}`} title="Hapus catatan" onClick={() => editor.commands.deleteRange({ from: note.pos, to: note.pos + 1 })} className="mt-1 text-muted hover:text-red-700">
+                <X className="h-4 w-4" />
+              </button>
+            ) : null}
+          </li>
+        ))}
+      </ol>
+    </details>
+  );
+}

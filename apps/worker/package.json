@@ -1,0 +1,24 @@
+{
+  "name": "@semai-tuai/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun --hot src/index.ts",
+    "start": "bun src/index.ts"
+  },
+  "dependencies": {
+    "@semai-tuai/db": "workspace:*",
+    "@semai-tuai/editor-schema": "workspace:*",
+    "@semai-tuai/shared": "workspace:*",
+    "@semai-tuai/storage": "workspace:*",
+    "bullmq": "^6.9.0",
+    "drizzle-orm": "^0.45.4",
+    "epubcheck-standalone": "^5.4.0-build3",
+    "fast-xml-parser": "^5.12.1",
+    "fflate": "^0.8.4",
+    "ioredis": "^6.2.0",
+    "sharp": "^0.34.0",
+    "yaml": "^2.9.1"
+  }
+}
