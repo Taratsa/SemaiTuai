@@ -11,7 +11,7 @@ export function LeaderboardPage() {
   const board = useQuery({ queryKey: ["leaderboard"], queryFn: () => apiFetch<{ entries: LeaderboardEntry[] }>("/api/public/leaderboard") });
   const entries = board.data?.entries ?? [];
   return (
-    <PublicShell title="Peringkat kontributor" intro="Jumlah karakter yang disunting: yang ditambahkan ditambah yang dihapus. Teks hasil impor atau isi awal bab tidak dihitung; usulan dihitung setelah disetujui.">
+    <PublicShell title="Daftar Kontributor" intro="Jumlah karakter yang disunting: yang ditambahkan ditambah yang dihapus. Teks hasil impor atau isi awal bab tidak dihitung; usulan dihitung setelah disetujui.">
       {board.isPending ? <LoaderCircle className="mt-10 h-5 w-5 animate-spin text-accent" /> : null}
       {board.isError ? <p className="mt-10 text-sm text-red-800">{readErrorMessage(board.error)}</p> : null}
       {board.data && entries.length === 0 ? <p className="mt-10 text-sm text-muted">Belum ada suntingan yang dihitung.</p> : null}

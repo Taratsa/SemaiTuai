@@ -1,10 +1,10 @@
 import { Link } from "@tanstack/react-router";
-import { History, Inbox, Library, Trophy } from "lucide-react";
+import { History, Inbox, Library, Users } from "lucide-react";
 import { authClient } from "../lib/auth-client";
 import { useReviews } from "../lib/queries";
 import { cn } from "../lib/utils";
 
-/** Collection, change log, and leaderboard, shown on every screen; reviewers also get their queue. `compact` keeps icons only. */
+/** Collection, change log, and contributor list, shown on every screen; reviewers also get their queue. `compact` keeps icons only. */
 export function PublicNav({ compact = false, className }: { compact?: boolean; className?: string }) {
   const link = "inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-[0.8rem] font-medium text-ink-soft hover:bg-paper hover:text-ink";
   const label = compact ? "sr-only" : "hidden sm:inline";
@@ -19,8 +19,8 @@ export function PublicNav({ compact = false, className }: { compact?: boolean; c
       <Link to="/riwayat" search={{}} title="Riwayat perubahan" className={link}>
         <History className="h-4 w-4" /> <span className={label}>Riwayat</span>
       </Link>
-      <Link to="/peringkat" title="Peringkat kontributor" className={link}>
-        <Trophy className="h-4 w-4" /> <span className={label}>Peringkat</span>
+      <Link to="/peringkat" title="Daftar Kontributor" className={link}>
+        <Users className="h-4 w-4" /> <span className={label}>Daftar Kontributor</span>
       </Link>
       {reviews?.canReview ? (
         <Link to="/tinjauan" title={`Tinjauan: ${waiting} menunggu`} className={link}>
