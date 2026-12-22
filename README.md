@@ -34,6 +34,12 @@ validator compiled to JavaScript — no Java anywhere).
 No object storage: files live on a local volume (`STORAGE_DIR`) and are streamed through the API with
 authorization checks.
 
+## Guest editing
+
+Guests need no account or link: on `/koleksi` they open any book marked **open for contributions**, edit a
+private copy of a chapter (or propose a new one), and submit it under their name. An owner or admin approves it
+in the book's **Tamu** dialog; approval merges it onto the current text.
+
 ## Importing an EPUB
 
 **Import EPUB** on the dashboard (owner, admin, editor; up to 100 MB) creates a new book: one chapter per
@@ -71,7 +77,7 @@ docker compose exec api bun packages/auth/src/create-admin.ts you@example.com --
 
 | Workspace role | Can |
 | --- | --- |
-| owner, admin | edit and build; invite, change roles, remove members; guest links and approvals |
+| owner, admin | edit and build; invite, change roles, remove members; publishing and approvals |
 | editor | **propose** chapter changes, new chapters, new books and imports; build |
 | reviewer, viewer | read only, in REST and in the collab socket |
 

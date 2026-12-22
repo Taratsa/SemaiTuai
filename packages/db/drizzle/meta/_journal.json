@@ -50,6 +50,13 @@
       "when": 1797950924011,
       "tag": "0006_fancy_veda",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797952403891,
+      "tag": "0007_strange_human_cannonball",
+      "breakpoints": true
     }
   ]
 }

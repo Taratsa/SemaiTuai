@@ -193,23 +193,6 @@ export const builds = pgTable(
   (table) => [index("builds_book_created_idx").on(table.bookId, table.createdAt)],
 );
 
-export const guestLinks = pgTable(
-  "guest_links",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    bookId: uuid("book_id")
-      .notNull()
-      .references(() => books.id, { onDelete: "cascade" }),
-    label: text("label").notNull().default(""),
-    tokenHash: text("token_hash").notNull(),
-    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-    revokedAt: timestamp("revoked_at", { withTimezone: true }),
-  },
-  (table) => [uniqueIndex("guest_links_token_hash_unique").on(table.tokenHash)],
-);
-
 export const guestSubmissions = pgTable(
   "guest_submissions",
   {
@@ -217,9 +200,7 @@ export const guestSubmissions = pgTable(
     bookId: uuid("book_id")
       .notNull()
       .references(() => books.id, { onDelete: "cascade" }),
-    /** Set for proposals through a private link; userId for members; neither for the public collection. */
-    linkId: uuid("link_id")
-      .references(() => guestLinks.id, { onDelete: "cascade" }),
+    /** Set for signed-in contributors; null for visitors. */
     userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
     /** Null for a proposed new chapter. */
     chapterId: uuid("chapter_id").references(() => chapters.id, { onDelete: "cascade" }),
@@ -235,7 +216,7 @@ export const guestSubmissions = pgTable(
     reviewNote: text("review_note").notNull().default(""),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index("guest_submissions_link_status_idx").on(table.linkId, table.status)],
+  (table) => [index("guest_submissions_book_status_idx").on(table.bookId, table.status)],
 );
 
 export const activity = pgTable(

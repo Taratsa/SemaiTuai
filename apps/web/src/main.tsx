@@ -1,6 +1,4 @@
-import "@fontsource-variable/newsreader/index.css";
-import "@fontsource-variable/newsreader/wght-italic.css";
-import "@fontsource-variable/inter/index.css";
+import "./fonts/liberation-sans.css";
 import "@fontsource-variable/jetbrains-mono/index.css";
 import "./styles.css";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -41,7 +39,7 @@ createRoot(rootElement).render(
           background: "#1d1a16",
           color: "#fffdf8",
           border: "1px solid #3a342d",
-          fontFamily: "Inter Variable, sans-serif",
+          fontFamily: "'Liberation Sans', sans-serif",
           fontSize: "0.82rem",
         },
       }}

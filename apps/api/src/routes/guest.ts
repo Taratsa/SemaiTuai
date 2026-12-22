@@ -1,13 +1,11 @@
-import { createHash, randomBytes } from "node:crypto";
-import { assets, books, chapterRevisions, chapters, db, guestLinks, guestSubmissions, sourceFiles, sourcePages } from "@semai-tuai/db";
+import { createHash } from "node:crypto";
+import { assets, books, chapterRevisions, chapters, db, guestSubmissions, sourceFiles, sourcePages } from "@semai-tuai/db";
 import { checkUntrustedContent, countWordsFromMarkdown, jsonToMarkdown, markdownToJson } from "@semai-tuai/editor-schema";
 import {
-  createGuestLinkSchema,
   guestSubmissionSchema,
   reviewSubmissionSchema,
   type GuestBook,
   type GuestChapter,
-  type GuestLinkInfo,
   type SubmissionReview,
   type SubmissionStatus,
   type SubmissionSummary,
@@ -15,7 +13,7 @@ import {
 import { canContribute, canManageBook } from "@semai-tuai/shared/permissions";
 import { getStorage } from "@semai-tuai/storage";
 import { diff3Merge } from "node-diff3";
-import { and, asc, count, desc, eq, gt, inArray, isNull, max } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, max } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { requireBookAccess } from "../access";
@@ -27,19 +25,17 @@ import { serializeSourceFile } from "../serializers";
 const storage = getStorage();
 const MAX_PENDING_PER_BOOK = 50;
 
-const hashToken = (token: string): string => createHash("sha256").update(token).digest("hex");
 /** One canonical spelling, so comparisons and diffs only show real changes. */
 const normalize = (markdown: string): string => jsonToMarkdown(markdownToJson(markdown));
 
 interface Scope {
   bookId: string;
-  linkId: string | null;
   member: { id: string; name: string } | null;
 }
 
 /**
- * Who is contributing, and to which book. The path segment is a private link token,
- * `public-<bookId>` (book open in the collection), or `member-<bookId>` (signed-in editor).
+ * Who is contributing, and to which book. The path segment is `public-<bookId>` (book open in the
+ * collection) or `member-<bookId>` (signed-in editor).
  */
 async function requireScope(c: Context): Promise<Scope> {
   const key = c.req.param("token") ?? "";
@@ -47,7 +43,7 @@ async function requireScope(c: Context): Promise<Scope> {
   if (kind === "member") {
     const { user, role, book } = await requireBookAccess(c, parseUuid(id!), "view");
     if (!canContribute(role)) throw new HttpError(403, "Peran Anda hanya dapat melihat buku ini");
-    return { bookId: book.id, linkId: null, member: { id: user.id, name: user.name } };
+    return { bookId: book.id, member: { id: user.id, name: user.name } };
   }
   if (kind === "public") {
     const [book] = await db
@@ -56,15 +52,9 @@ async function requireScope(c: Context): Promise<Scope> {
       .where(and(eq(books.id, parseUuid(id!)), eq(books.publicContrib, true), eq(books.status, "active")))
       .limit(1);
     if (!book) throw new HttpError(404, "Buku ini tidak terbuka untuk kontribusi");
-    return { bookId: book.id, linkId: null, member: null };
+    return { bookId: book.id, member: null };
   }
-  const [link] = await db
-    .select()
-    .from(guestLinks)
-    .where(and(eq(guestLinks.tokenHash, hashToken(key)), isNull(guestLinks.revokedAt), gt(guestLinks.expiresAt, new Date())))
-    .limit(1);
-  if (!link) throw new HttpError(404, "Tautan tamu tidak sah, kedaluwarsa, atau sudah dicabut");
-  return { bookId: link.bookId, linkId: link.id, member: null };
+  throw new HttpError(404, "Buku tidak ditemukan");
 }
 
 // Per-address brake on anonymous proposals. One API process, so memory is enough.
@@ -111,7 +101,7 @@ function fileResponse(key: string, contentType: string): Response {
 
 export const guestRoutes = new Hono();
 
-// ---- Public: the token is the only credential and only reaches its own book. ----
+// ---- Contributors: visitors on open books, and signed-in editors. ----
 
 guestRoutes.get("/guest/:token", async (c) => {
   const scope = await requireScope(c);
@@ -229,7 +219,6 @@ guestRoutes.post("/guest/:token/submissions", submissionLimit, async (c) => {
     .insert(guestSubmissions)
     .values({
       bookId: scope.bookId,
-      linkId: scope.linkId,
       userId: scope.member?.id ?? null,
       chapterId: input.chapterId ?? null,
       newTitle: input.chapterId ? "" : input.newTitle,
@@ -254,7 +243,7 @@ guestRoutes.get("/guest/:token/submissions/:submissionId", async (c) => {
   return c.json(row);
 });
 
-// ---- Owners and admins: links and review. ----
+// ---- Owners and admins: review. ----
 
 async function requireManager(c: Context, bookId: string) {
   const access = await requireBookAccess(c, bookId, "view");
@@ -293,55 +282,6 @@ function toSummary(row: {
     createdAt: row.createdAt.toISOString(),
   };
 }
-
-function toLinkInfo(row: typeof guestLinks.$inferSelect): GuestLinkInfo {
-  return {
-    id: row.id,
-    label: row.label,
-    createdAt: row.createdAt.toISOString(),
-    expiresAt: row.expiresAt.toISOString(),
-    revoked: row.revokedAt !== null,
-  };
-}
-
-guestRoutes.get("/books/:bookId/guest-links", async (c) => {
-  const bookId = requireUuidParam(c, "bookId");
-  await requireManager(c, bookId);
-  const rows = await db.select().from(guestLinks).where(eq(guestLinks.bookId, bookId)).orderBy(desc(guestLinks.createdAt));
-  return c.json({ links: rows.map(toLinkInfo) });
-});
-
-guestRoutes.post("/books/:bookId/guest-links", async (c) => {
-  const bookId = requireUuidParam(c, "bookId");
-  const { user } = await requireManager(c, bookId);
-  const input = await readJson(c, createGuestLinkSchema);
-  const token = randomBytes(32).toString("base64url");
-  const [row] = await db
-    .insert(guestLinks)
-    .values({
-      bookId,
-      label: input.label,
-      tokenHash: hashToken(token),
-      createdBy: user.id,
-      expiresAt: new Date(Date.now() + input.days * 86_400_000),
-    })
-    .returning();
-  if (!row) throw new HttpError(500, "Gagal membuat tautan");
-  // The token is shown once; only its hash is stored.
-  return c.json({ link: toLinkInfo(row), token }, 201);
-});
-
-guestRoutes.delete("/books/:bookId/guest-links/:linkId", async (c) => {
-  const bookId = requireUuidParam(c, "bookId");
-  await requireManager(c, bookId);
-  const rows = await db
-    .update(guestLinks)
-    .set({ revokedAt: new Date() })
-    .where(and(eq(guestLinks.id, requireUuidParam(c, "linkId")), eq(guestLinks.bookId, bookId)))
-    .returning({ id: guestLinks.id });
-  if (rows.length === 0) throw new HttpError(404, "Tautan tidak ditemukan");
-  return c.json({ ok: true });
-});
 
 guestRoutes.get("/books/:bookId/submissions", async (c) => {
   const bookId = requireUuidParam(c, "bookId");

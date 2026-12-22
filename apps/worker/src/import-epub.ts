@@ -36,6 +36,10 @@ const textOf = (value: unknown): string => {
   return text === undefined || text === null ? "" : String(text).trim();
 };
 
+/** EPUB descriptions are often HTML; the app shows and exports them as text. */
+const plainText = (html: string): string =>
+  html.replace(/<\/(p|div|li)>|<br\s*\/?>/gi, "\n").replace(/<[^>]*>/g, "").replace(/\n\s*\n+/g, "\n\n").trim();
+
 /** Resolves an href inside the archive; never leaves the archive root. */
 const resolveHref = (fromFile: string, href: string): string =>
   path.posix.join(path.posix.dirname(fromFile), decodeURIComponent(href.split("#")[0] ?? "")).replace(/^(\.\.\/)+/, "");
@@ -159,7 +163,7 @@ export async function processImportEpub(job: Job<ImportEpubJobData>): Promise<{ 
         language: /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(language) ? language : "en",
         publisher: textOf(metadata.publisher).slice(0, 200),
         rights: textOf(metadata.rights).slice(0, 300),
-        description: textOf(metadata.description).slice(0, 4000),
+        description: plainText(textOf(metadata.description)).slice(0, 4000),
         createdBy: userId,
         createdAt: now,
         updatedAt: now,

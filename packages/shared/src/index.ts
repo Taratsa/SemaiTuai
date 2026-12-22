@@ -291,11 +291,6 @@ export type SubmissionStatus = (typeof SUBMISSION_STATUSES)[number];
 
 export const MAX_GUEST_MARKDOWN = 200_000;
 
-export const createGuestLinkSchema = z.object({
-  label: trimmedString(100).optional().default(""),
-  days: z.number().int().min(1).max(90).optional().default(7),
-});
-
 export const guestSubmissionSchema = z.object({
   /** Omitted when proposing a new chapter. */
   chapterId: z.uuid().optional(),
@@ -310,14 +305,6 @@ export const reviewSubmissionSchema = z.discriminatedUnion("decision", [
   z.object({ decision: z.literal("approve"), expectedCurrent: z.string() }),
   z.object({ decision: z.literal("reject"), note: trimmedString(1000).optional().default("") }),
 ]);
-
-export interface GuestLinkInfo {
-  id: string;
-  label: string;
-  createdAt: string;
-  expiresAt: string;
-  revoked: boolean;
-}
 
 export interface SubmissionSummary {
   id: string;

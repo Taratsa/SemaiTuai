@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { GuestLinkInfo, SubmissionReview, SubmissionStatus, SubmissionSummary } from "@semai-tuai/shared";
+import type { SubmissionReview, SubmissionStatus, SubmissionSummary } from "@semai-tuai/shared";
 import { formatDateTime } from "@semai-tuai/shared";
 import { diffLines } from "diff";
 import { Check, LoaderCircle, X } from "lucide-react";
@@ -87,42 +87,8 @@ function Review({ id, onDone }: { id: string; onDone: () => void }) {
 
 export function GuestsDialog({ open, onClose, bookId, publicContrib, publicListed, completed }: { open: boolean; onClose: () => void; bookId: string; publicContrib: boolean; publicListed: boolean; completed: boolean }) {
   const queryClient = useQueryClient();
-  const [label, setLabel] = useState("");
-  const [days, setDays] = useState(7);
-  const [newUrl, setNewUrl] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
-  const links = useQuery({
-    queryKey: ["guest-links", bookId],
-    queryFn: () => apiFetch<{ links: GuestLinkInfo[] }>(`/api/books/${bookId}/guest-links`),
-    enabled: open,
-  });
   const submissions = useQuery(submissionsQuery(bookId, open));
-  const refreshLinks = () => queryClient.invalidateQueries({ queryKey: ["guest-links", bookId] });
-
-  async function createLink(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    try {
-      const result = await apiFetch<{ token: string }>(`/api/books/${bookId}/guest-links`, {
-        method: "POST",
-        json: { label, days },
-      });
-      setNewUrl(`${window.location.origin}/guest/${result.token}`);
-      setLabel("");
-      await refreshLinks();
-    } catch (cause) {
-      toast.error(readErrorMessage(cause));
-    }
-  }
-
-  async function revoke(id: string) {
-    try {
-      await apiFetch(`/api/books/${bookId}/guest-links/${id}`, { method: "DELETE" });
-      await refreshLinks();
-    } catch (cause) {
-      toast.error(readErrorMessage(cause));
-    }
-  }
-
   const list = submissions.data?.submissions ?? [];
 
   async function publish(change: { listed?: boolean; open?: boolean; completed?: boolean }) {
@@ -135,10 +101,9 @@ export function GuestsDialog({ open, onClose, bookId, publicContrib, publicListe
       toast.error(readErrorMessage(cause));
     }
   }
-  const activeLinks = (links.data?.links ?? []).filter((link) => !link.revoked && new Date(link.expiresAt) > new Date());
 
   return (
-    <Modal open={open} onClose={onClose} kicker="Penyuntingan tamu" title="Tautan dan tinjauan" size="lg">
+    <Modal open={open} onClose={onClose} kicker="Tamu dan penyunting" title="Tinjauan dan publikasi" size="lg">
       <div className="space-y-6 p-6">
         <section className="space-y-2 rounded-lg border border-line p-3">
           <h3 className="rule-label">Publikasi</h3>
@@ -184,30 +149,6 @@ export function GuestsDialog({ open, onClose, bookId, publicContrib, publicListe
           ))}
         </section>
 
-        <section className="space-y-2">
-          <h3 className="rule-label">Tautan tamu</h3>
-          <form onSubmit={createLink} className="flex flex-wrap items-center gap-2">
-            <input aria-label="Label tautan" placeholder="Untuk siapa? (opsional)" value={label} maxLength={100} onChange={(event) => setLabel(event.target.value)} className={cn(INPUT, "min-w-40 flex-1")} />
-            <select aria-label="Masa berlaku tautan" value={days} onChange={(event) => setDays(Number(event.target.value))} className={INPUT}>
-              <option value={1}>1 hari</option>
-              <option value={7}>7 hari</option>
-              <option value={30}>30 hari</option>
-            </select>
-            <Button type="submit" size="sm">Buat tautan</Button>
-          </form>
-          {newUrl ? (
-            <div className="rounded-lg border border-moss/25 bg-moss-soft p-3 text-[0.78rem] text-ink">
-              Salin sekarang; tautan ini hanya ditampilkan sekali.
-              <input readOnly aria-label="Tautan tamu" value={newUrl} onFocus={(event) => event.target.select()} className={cn(INPUT, "mt-2 w-full font-mono text-[0.72rem]")} />
-            </div>
-          ) : null}
-          {activeLinks.map((link) => (
-            <div key={link.id} className="flex items-center justify-between gap-3 text-[0.8rem]">
-              <span className="text-ink">{link.label || "Tautan tanpa nama"} <span className="text-muted">· kedaluwarsa {formatDateTime(link.expiresAt)}</span></span>
-              <Button variant="ghost" size="sm" onClick={() => void revoke(link.id)}>Cabut</Button>
-            </div>
-          ))}
-        </section>
       </div>
     </Modal>
   );
