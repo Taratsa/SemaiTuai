@@ -23,18 +23,6 @@ export function initials(name: string): string {
   return `${first}${last}`.toUpperCase();
 }
 
-export function slugifyWorkspace(name: string): string {
-  const base = name
-    .normalize("NFKD")
-    .replace(/[^\w\s-]/g, "")
-    .trim()
-    .replace(/\s+/g, "-")
-    .toLowerCase()
-    .slice(0, 32);
-  const suffix = Math.random().toString(36).slice(2, 6);
-  return `${base || "studio"}-${suffix}`;
-}
-
 export function formatRelativeTime(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "—";

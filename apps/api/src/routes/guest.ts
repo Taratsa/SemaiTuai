@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
-import { assets, books, chapterRevisions, chapters, db, guestSubmissions, sourceFiles, sourcePages } from "@semai-tuai/db";
+import { assets, books, chapterRevisions, chapters, db, guestSubmissions, sourceFiles, sourcePages, user as users } from "@semai-tuai/db";
 import { checkUntrustedContent, countWordsFromMarkdown, jsonToMarkdown, markdownToJson } from "@semai-tuai/editor-schema";
 import {
+  type ReviewQueue,
   guestSubmissionSchema,
   reviewSubmissionSchema,
   type GuestBook,
@@ -10,13 +11,13 @@ import {
   type SubmissionStatus,
   type SubmissionSummary,
 } from "@semai-tuai/shared";
-import { canContribute, canManageBook } from "@semai-tuai/shared/permissions";
+import { canEditBook } from "@semai-tuai/shared/permissions";
 import { getStorage } from "@semai-tuai/storage";
 import { diff3Merge } from "node-diff3";
 import { and, asc, count, desc, eq, inArray, max } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { requireBookAccess } from "../access";
+import { requireBookAccess, requireUser } from "../access";
 import { loadPageMap } from "../page-map";
 import { applyToCollabChapter, flushCollabChapters } from "../collab-client";
 import { HttpError, parseUuid, readJson, requireUuidParam } from "../http";
@@ -35,14 +36,13 @@ interface Scope {
 
 /**
  * Who is contributing, and to which book. The path segment is `public-<bookId>` (book open in the
- * collection) or `member-<bookId>` (signed-in editor).
+ * collection) or `member-<bookId>` (signed-in contributor).
  */
 async function requireScope(c: Context): Promise<Scope> {
   const key = c.req.param("token") ?? "";
   const [, kind, id] = /^(public|member)-(.+)$/.exec(key) ?? [];
   if (kind === "member") {
-    const { user, role, book } = await requireBookAccess(c, parseUuid(id!), "view");
-    if (!canContribute(role)) throw new HttpError(403, "Peran Anda hanya dapat melihat buku ini");
+    const { user, book } = await requireBookAccess(c, parseUuid(id!), "view");
     return { bookId: book.id, member: { id: user.id, name: user.name } };
   }
   if (kind === "public") {
@@ -243,13 +243,7 @@ guestRoutes.get("/guest/:token/submissions/:submissionId", async (c) => {
   return c.json(row);
 });
 
-// ---- Owners and admins: review. ----
-
-async function requireManager(c: Context, bookId: string) {
-  const access = await requireBookAccess(c, bookId, "view");
-  if (!canManageBook(access.role)) throw new HttpError(403, "Hanya pemilik dan admin yang dapat mengelola penyuntingan tamu");
-  return access;
-}
+// ---- Editors: review. ----
 
 const summaryColumns = {
   id: guestSubmissions.id,
@@ -283,9 +277,37 @@ function toSummary(row: {
   };
 }
 
+/** Everything waiting for an editor's decision. */
+guestRoutes.get("/reviews", async (c) => {
+  const user = await requireUser(c);
+  if (!canEditBook(user.role)) return c.json({ canReview: false, submissions: [], books: [] } satisfies ReviewQueue);
+
+  const [submissions, pendingBooks] = await Promise.all([
+    db
+      .select({ ...summaryColumns, bookId: books.id, bookTitle: books.title })
+      .from(guestSubmissions)
+      .innerJoin(books, eq(books.id, guestSubmissions.bookId))
+      .leftJoin(chapters, eq(chapters.id, guestSubmissions.chapterId))
+      .where(eq(guestSubmissions.status, "pending"))
+      .orderBy(asc(guestSubmissions.createdAt))
+      .limit(100),
+    db
+      .select({ id: books.id, title: books.title, proposedBy: users.name, createdAt: books.createdAt })
+      .from(books)
+      .innerJoin(users, eq(users.id, books.createdBy))
+      .where(eq(books.status, "pending"))
+      .orderBy(asc(books.createdAt)),
+  ]);
+  return c.json({
+    canReview: true,
+    submissions: submissions.map(({ bookId, bookTitle, ...row }) => ({ ...toSummary(row), bookId, bookTitle })),
+    books: pendingBooks.map((book) => ({ ...book, createdAt: book.createdAt.toISOString() })),
+  } satisfies ReviewQueue);
+});
+
 guestRoutes.get("/books/:bookId/submissions", async (c) => {
   const bookId = requireUuidParam(c, "bookId");
-  await requireManager(c, bookId);
+  await requireBookAccess(c, bookId, "edit");
   const rows = await db
     .select(summaryColumns)
     .from(guestSubmissions)
@@ -306,7 +328,7 @@ async function loadReview(c: Context): Promise<SubmissionReview & { userId: stri
     .where(eq(guestSubmissions.id, id))
     .limit(1);
   if (!row) throw new HttpError(404, "Usulan tidak ditemukan");
-  const { user } = await requireManager(c, row.bookId);
+  const { user } = await requireBookAccess(c, row.bookId, "edit");
 
   const { bookId, markdown, base, ...summary } = row;
   if (!row.chapterId) return { ...toSummary(summary), current: "", result: markdown, conflict: false, userId: user.id, bookId };

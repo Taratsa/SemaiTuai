@@ -12,7 +12,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { organization, user } from "./auth";
+import { user } from "./auth";
 
 const bytea = customType<{ data: Uint8Array; driverData: Buffer }>({
   dataType() {
@@ -30,9 +30,6 @@ export const books = pgTable(
   "books",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    organizationId: text("organization_id")
-      .notNull()
-      .references(() => organization.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
     subtitle: text("subtitle").notNull().default(""),
     author: text("author").notNull().default(""),
@@ -52,7 +49,6 @@ export const books = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index("books_organization_id_idx").on(table.organizationId)],
 );
 
 export const sourceFiles = pgTable(

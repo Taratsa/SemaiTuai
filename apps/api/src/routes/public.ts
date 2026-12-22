@@ -1,34 +1,32 @@
 import { auth } from "@semai-tuai/auth";
-import { books, db, member } from "@semai-tuai/db";
+import { books, db } from "@semai-tuai/db";
 import type { ChangeEntry, CollectionBook, LeaderboardEntry } from "@semai-tuai/shared";
-import { desc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
+import { desc, eq, sql, type SQL } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { parseUuid } from "../http";
 
 /**
- * Read-only. Visitors see only published books; signed-in people also see their workspaces' books.
+ * Read-only. Visitors see only published books; signed-in people see every book.
  * People are identified by display name, never by email or id.
  */
 export const publicRoutes = new Hono();
 
-/** The signed-in viewer's workspaces, if any. */
-async function viewerWorkspaces(c: Context): Promise<string[]> {
-  const session = await auth.api.getSession({ headers: c.req.raw.headers });
-  if (!session) return [];
-  const rows = await db.select({ id: member.organizationId }).from(member).where(eq(member.userId, session.user.id));
-  return rows.map((row) => row.id);
+async function isSignedIn(c: Context): Promise<boolean> {
+  return (await auth.api.getSession({ headers: c.req.raw.headers })) !== null;
 }
 
 /** SQL condition on the \`books b\` alias. */
-function visibleTo(workspaces: string[]): SQL {
-  if (workspaces.length === 0) return sql`b.public_listed`;
-  return sql`(b.public_listed or b.organization_id in (${sql.join(workspaces.map((id) => sql`${id}`), sql`, `)}))`;
+function visibleTo(signedIn: boolean): SQL {
+  return signedIn ? sql`true` : sql`b.public_listed`;
 }
 
 publicRoutes.get("/public/collection", async (c) => {
-  const workspaces = await viewerWorkspaces(c);
-  const visible = workspaces.length > 0 ? or(eq(books.publicListed, true), inArray(books.organizationId, workspaces)) : eq(books.publicListed, true);
-  const listed = await db.select().from(books).where(visible).orderBy(desc(books.updatedAt));
+  const signedIn = await isSignedIn(c);
+  const listed = await db
+    .select()
+    .from(books)
+    .where(signedIn ? undefined : eq(books.publicListed, true))
+    .orderBy(desc(books.updatedAt));
   const stats = await db.execute<{ book_id: string; chapters: number; words: number; pages: number; contributors: string[] | null; updated: Date }>(sql`
     select b.id as book_id,
       (select count(*)::int from chapters c where c.book_id = b.id) as chapters,
@@ -41,7 +39,7 @@ publicRoutes.get("/public/collection", async (c) => {
           where c.book_id = b.id and r.submission_id is null
       ) people) as contributors,
       greatest(b.updated_at, coalesce((select max(r.created_at) from chapters c join chapter_revisions r on r.chapter_id = c.id where c.book_id = b.id), b.updated_at)) as updated
-    from books b where ${visibleTo(workspaces)}
+    from books b where ${visibleTo(signedIn)}
   `);
   const byBook = new Map(stats.rows.map((row) => [row.book_id, row]));
   const list: CollectionBook[] = listed.map((book) => {
@@ -59,7 +57,7 @@ publicRoutes.get("/public/collection", async (c) => {
       completed: book.completed,
       openForContributions: book.publicContrib,
       published: book.publicListed,
-      mine: workspaces.includes(book.organizationId),
+      mine: signedIn,
     };
   });
   return c.json({ books: list });
@@ -71,7 +69,7 @@ publicRoutes.get("/public/changelog", async (c) => {
   const bookFilter = c.req.query("book");
   const before = new Date(c.req.query("before") ?? "");
   const only = bookFilter ? sql`and b.id = ${parseUuid(bookFilter)}` : sql``;
-  const visible = visibleTo(await viewerWorkspaces(c));
+  const visible = visibleTo(await isSignedIn(c));
   const until = Number.isNaN(before.getTime()) ? new Date(Date.now() + 60_000) : before;
   // Autosaves are grouped per person, chapter, and day (Jakarta time).
   const result = await db.execute<{ book_id: string; book: string; actor: string | null; action: string; detail: string; approved_by: string | null; at: Date }>(sql`
@@ -117,7 +115,7 @@ publicRoutes.get("/public/changelog", async (c) => {
 });
 
 publicRoutes.get("/public/leaderboard", async (c) => {
-  const visible = visibleTo(await viewerWorkspaces(c));
+  const visible = visibleTo(await isSignedIn(c));
   // An approved proposal is credited to whoever wrote it, not to the approver who saved it.
   const result = await db.execute<{ name: string; guest: boolean; added: number; deleted: number; books: number }>(sql`
     select coalesce(max(u.name), max(s.guest_name), 'Tim redaksi') as name,

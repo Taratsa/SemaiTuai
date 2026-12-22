@@ -28,7 +28,7 @@ export function Brand({
         <span className="font-display text-[1.42rem] leading-none font-semibold tracking-[-0.02em] text-ink">
           semai-tuai
         </span>
-        {!compact ? <span className="rule-label mt-1.5">Ruang kerja PDF → EPUB</span> : null}
+        {!compact ? <span className="rule-label mt-1.5">PDF pindaian → EPUB</span> : null}
       </span>
     </Link>
   );

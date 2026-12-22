@@ -6,11 +6,11 @@ import { createWriteStream } from "node:fs";
 import { mkdir, open, rm } from "node:fs/promises";
 import path from "node:path";
 import { books, db, sourceFiles, sourcePages } from "@semai-tuai/db";
-import { canContribute, canEditBook } from "@semai-tuai/shared/permissions";
+import { canEditBook } from "@semai-tuai/shared/permissions";
 import { getStorage } from "@semai-tuai/storage";
 import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
-import { requireOrgAccess, requireBookAccess } from "../access";
+import { requireUser, requireBookAccess } from "../access";
 import { config } from "../config";
 import { HttpError, requireUuidParam } from "../http";
 import { importEpub, enqueueRenderPdf } from "../queue";
@@ -78,8 +78,7 @@ async function hasPdfHeader(filePath: string): Promise<boolean> {
 export const sourceRoutes = new Hono();
 
 sourceRoutes.post("/books/import", async (c) => {
-  const organizationId = c.req.query("organizationId") ?? "";
-  const { user, role } = await requireOrgAccess(c, organizationId, { requireEditor: true });
+  const user = await requireUser(c);
   const body = c.req.raw.body;
   if (!body) throw new HttpError(400, "Unggah EPUB sebagai isi permintaan");
 
@@ -100,7 +99,7 @@ sourceRoutes.post("/books/import", async (c) => {
   // The worker owns the temp file from here and removes it.
   let result: { bookId: string } | null;
   try {
-    result = await importEpub({ uploadKey, organizationId, userId: user.id, filename, status: canEditBook(role) ? "active" : "pending" }, 50_000);
+    result = await importEpub({ uploadKey, userId: user.id, filename, status: canEditBook(user.role) ? "active" : "pending" }, 50_000);
   } catch (error) {
     throw new HttpError(422, error instanceof Error ? error.message : "Gagal mengimpor EPUB ini");
   }
@@ -110,9 +109,9 @@ sourceRoutes.post("/books/import", async (c) => {
 sourceRoutes.post("/books/:bookId/source", async (c) => {
   const bookId = requireUuidParam(c, "bookId");
   const { user, book, role } = await requireBookAccess(c, bookId, "view");
-  // Editors may only attach a scan to their own book that is still waiting for approval.
-  if (!canEditBook(role) && !(canContribute(role) && book.status === "pending" && book.createdBy === user.id)) {
-    throw new HttpError(403, "Hanya admin yang dapat mengunggah pindaian untuk buku ini");
+  // Contributors may only attach a scan to their own book that is still waiting for approval.
+  if (!canEditBook(role) && !(book.status === "pending" && book.createdBy === user.id)) {
+    throw new HttpError(403, "Hanya editor yang dapat mengunggah pindaian untuk buku ini");
   }
 
   const body = c.req.raw.body;

@@ -2,24 +2,17 @@ import { logActivity } from "../activity";
 import { loadPageMap } from "../page-map";
 import { createHash } from "node:crypto";
 import { countWordsFromMarkdown } from "@semai-tuai/editor-schema";
-import { canEditBook, canManageBook } from "@semai-tuai/shared/permissions";
+import { canEditBook } from "@semai-tuai/shared/permissions";
 import { getStorage } from "@semai-tuai/storage";
 import { createBookSchema, createChapterSchema, updateBookSchema, updateChapterSchema } from "@semai-tuai/shared";
 import { books, chapterRevisions, chapters, db } from "@semai-tuai/db";
 import { eq, max } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import { requireBookAccess, requireChapterAccess, requireOrgAccess } from "../access";
+import { requireBookAccess, requireChapterAccess, requireUser } from "../access";
 import { getBookDetail, listBookSummaries } from "../book-service";
 import { HttpError, readJson, requireUuidParam } from "../http";
 import { serializeChapter } from "../serializers";
-
-const createBookRequestSchema = createBookSchema.extend({
-  organizationId: z.string().min(1),
-});
-const createChapterRequestSchema = createChapterSchema.extend({
-  organizationId: z.string().min(1).optional(),
-});
 
 function titleForNewChapter(kind: "front_matter" | "chapter" | "back_matter", position: number): string {
   if (kind === "front_matter") return "Bagian Depan";
@@ -39,15 +32,14 @@ function revisionSeed(title: string): { markdown: string; contentHash: string; w
 export const bookRoutes = new Hono();
 
 bookRoutes.get("/books", async (c) => {
-  const organizationId = c.req.query("organizationId");
-  if (!organizationId) throw new HttpError(400, "organizationId wajib diisi");
-  await requireOrgAccess(c, organizationId);
-  return c.json({ books: await listBookSummaries(organizationId) });
+  await requireUser(c);
+  return c.json({ books: await listBookSummaries() });
 });
 
 bookRoutes.post("/books", async (c) => {
-  const input = await readJson(c, createBookRequestSchema);
-  const { user, role } = await requireOrgAccess(c, input.organizationId, { requireEditor: true });
+  const input = await readJson(c, createBookSchema);
+  const user = await requireUser(c);
+  const { role } = user;
 
   const bookId = crypto.randomUUID();
   const chapterId = crypto.randomUUID();
@@ -59,7 +51,6 @@ bookRoutes.post("/books", async (c) => {
   await db.transaction(async (tx) => {
     await tx.insert(books).values({
       id: bookId,
-      organizationId: input.organizationId,
       status: canEditBook(role) ? "active" : "pending",
       title: input.title,
       subtitle: input.subtitle,
@@ -132,7 +123,7 @@ bookRoutes.patch("/books/:bookId", async (c) => {
 bookRoutes.post("/books/:bookId/chapters", async (c) => {
   const bookId = requireUuidParam(c, "bookId");
   const { user, book } = await requireBookAccess(c, bookId, "edit");
-  const input = await readJson(c, createChapterRequestSchema);
+  const input = await readJson(c, createChapterSchema);
 
   const [positionRow] = await db
     .select({ maxPosition: max(chapters.position) })
@@ -204,14 +195,8 @@ bookRoutes.get("/books/:bookId/page-map", async (c) => {
   return c.json(await loadPageMap(bookId));
 });
 
-async function requireManagedBook(c: Parameters<typeof requireBookAccess>[0]) {
-  const access = await requireBookAccess(c, requireUuidParam(c, "bookId"), "view");
-  if (!canManageBook(access.role)) throw new HttpError(403, "Hanya pemilik dan admin yang dapat melakukan ini");
-  return access;
-}
-
 bookRoutes.post("/books/:bookId/approve", async (c) => {
-  const { user, book } = await requireManagedBook(c);
+  const { user, book } = await requireBookAccess(c, requireUuidParam(c, "bookId"), "edit");
   await db.update(books).set({ status: "active", updatedAt: new Date() }).where(eq(books.id, book.id));
   await logActivity(book.id, user.id, "approve_book");
   return c.json({ ok: true });
@@ -219,7 +204,7 @@ bookRoutes.post("/books/:bookId/approve", async (c) => {
 
 /** Only a proposed book can be rejected (deleted); approved books stay. */
 bookRoutes.delete("/books/:bookId", async (c) => {
-  const { book } = await requireManagedBook(c);
+  const { book } = await requireBookAccess(c, requireUuidParam(c, "bookId"), "edit");
   if (book.status !== "pending") throw new HttpError(409, "Hanya buku usulan yang dapat ditolak");
   await db.delete(books).where(eq(books.id, book.id));
   const storage = getStorage();
@@ -231,7 +216,7 @@ bookRoutes.delete("/books/:bookId", async (c) => {
 
 /** Publishing: `listed` shows title, progress, and history; `open` also exposes text and scans to anyone. */
 bookRoutes.put("/books/:bookId/collection", async (c) => {
-  const { book } = await requireManagedBook(c);
+  const { book } = await requireBookAccess(c, requireUuidParam(c, "bookId"), "edit");
   const input = await readJson(c, z.object({ listed: z.boolean().optional(), open: z.boolean().optional(), completed: z.boolean().optional() }));
   if ((input.listed || input.open) && book.status !== "active") throw new HttpError(409, "Setujui buku ini terlebih dahulu");
   const listed = input.open ? true : (input.listed ?? book.publicListed);

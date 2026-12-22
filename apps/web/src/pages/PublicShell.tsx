@@ -17,7 +17,7 @@ export function PublicShell({ title, intro, children }: { title: string; intro: 
         <div className="flex items-center gap-3">
           <PublicNav />
           <Link to={session ? "/" : "/login"} search={{}} className="text-[0.84rem] font-medium text-accent-dark hover:underline">
-            {session ? "Ruang kerja" : "Masuk"}
+            {session ? "Daftar buku" : "Masuk"}
           </Link>
         </div>
       </header>

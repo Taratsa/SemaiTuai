@@ -1,15 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import type { BookDetail, BookSummary, BuildSummary } from "@semai-tuai/shared";
+import type { BookDetail, BookSummary, BuildSummary, ReviewQueue } from "@semai-tuai/shared";
 import { apiFetch } from "./api";
 
-export function useBooks(organizationId: string | null) {
+export function useBooks(enabled: boolean) {
   return useQuery({
-    queryKey: ["books", organizationId],
-    queryFn: () =>
-      apiFetch<{ books: BookSummary[] }>(`/api/books?organizationId=${encodeURIComponent(organizationId ?? "")}`).then(
-        (response) => response.books,
-      ),
-    enabled: Boolean(organizationId),
+    queryKey: ["books"],
+    queryFn: () => apiFetch<{ books: BookSummary[] }>("/api/books").then((response) => response.books),
+    enabled,
   });
 }
 
@@ -39,5 +36,14 @@ export function useBuilds(bookId: string, enabled = true) {
       const builds = query.state.data;
       return builds?.some((build) => build.status === "queued" || build.status === "running") ? 1200 : false;
     },
+  });
+}
+
+export function useReviews(enabled: boolean) {
+  return useQuery({
+    queryKey: ["reviews"],
+    queryFn: () => apiFetch<ReviewQueue>("/api/reviews"),
+    enabled,
+    refetchInterval: 15_000,
   });
 }

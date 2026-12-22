@@ -27,7 +27,7 @@ export function submissionsQuery(bookId: string, enabled: boolean) {
   };
 }
 
-function Review({ id, onDone }: { id: string; onDone: () => void }) {
+export function Review({ id, onDone }: { id: string; onDone: () => void }) {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const review = useQuery({
@@ -142,6 +142,7 @@ export function GuestsDialog({ open, onClose, bookId, publicContrib, publicListe
                   onDone={() => {
                     setOpenId(null);
                     void queryClient.invalidateQueries({ queryKey: ["submissions", bookId] });
+                    void queryClient.invalidateQueries({ queryKey: ["reviews"] });
                   }}
                 />
               ) : null}

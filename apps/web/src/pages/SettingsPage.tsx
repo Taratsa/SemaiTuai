@@ -8,10 +8,7 @@ import { PublicNav } from "../components/PublicNav";
 import { Brand } from "../components/Brand";
 import { Button } from "../components/Button";
 import { authClient } from "../lib/auth-client";
-import { isAccountAdmin, ROLE_LABELS } from "@semai-tuai/shared/permissions";
-import { INVITABLE_ROLES } from "@semai-tuai/shared";
-import { useWorkspaces } from "../hooks/useWorkspaces";
-import { apiFetch } from "../lib/api";
+import { ROLE_HINTS, ROLE_LABELS, toRole } from "@semai-tuai/shared/permissions";
 import { cn, readErrorMessage } from "../lib/utils";
 
 const INPUT = "h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink focus:border-accent focus:outline-none";
@@ -207,9 +204,14 @@ function randomPassword(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(14)), (byte) => alphabet[byte % alphabet.length]).join("");
 }
 
+type AssignableRole = "editor" | "contributor";
+
+function RoleOptions() {
+  return (["contributor", "editor"] as const).map((role) => <option key={role} value={role}>{ROLE_LABELS[role]}</option>);
+}
+
 function CreateAccount({ onCreated }: { onCreated: () => void }) {
-  const workspaces = useWorkspaces().workspaces;
-  const empty = { name: "", email: "", role: "user", organizationId: "", workspaceRole: "editor" };
+  const empty = { name: "", email: "", role: "contributor" as AssignableRole };
   const [form, setForm] = useState(empty);
   const [password, setPassword] = useState(randomPassword);
   const [created, setCreated] = useState<{ email: string; password: string } | null>(null);
@@ -220,7 +222,8 @@ function CreateAccount({ onCreated }: { onCreated: () => void }) {
     event.preventDefault();
     setBusy(true);
     try {
-      await apiFetch("/api/accounts", { method: "POST", json: { ...form, password, organizationId: form.organizationId || undefined } });
+      const { error } = await authClient.admin.createUser({ ...form, password });
+      if (error) throw new Error(error.message ?? "Gagal membuat akun");
       setCreated({ email: form.email.trim().toLowerCase(), password });
       setForm(empty);
       setPassword(randomPassword());
@@ -240,28 +243,11 @@ function CreateAccount({ onCreated }: { onCreated: () => void }) {
         <Field label="Surel" type="email" required autoComplete="off" value={form.email} onChange={set("email")} />
         <Field label="Kata sandi awal" required minLength={8} autoComplete="off" value={password} onChange={(event) => setPassword(event.target.value)} />
         <label className="block">
-          <span className="mb-1.5 block text-[0.76rem] font-medium text-ink-soft">Peran akun</span>
+          <span className="mb-1.5 block text-[0.76rem] font-medium text-ink-soft">Peran</span>
           <select className={INPUT} value={form.role} onChange={set("role")}>
-            <option value="user">Pengguna</option>
-            <option value="admin">Admin</option>
+            <RoleOptions />
           </select>
-        </label>
-        <label className="block">
-          <span className="mb-1.5 block text-[0.76rem] font-medium text-ink-soft">Ruang kerja</span>
-          <select className={INPUT} value={form.organizationId} onChange={set("organizationId")}>
-            <option value="">Tanpa ruang kerja</option>
-            {workspaces.map((workspace) => (
-              <option key={workspace.id} value={workspace.id}>{workspace.name}</option>
-            ))}
-          </select>
-        </label>
-        <label className="block">
-          <span className="mb-1.5 block text-[0.76rem] font-medium text-ink-soft">Peran di ruang kerja</span>
-          <select className={INPUT} disabled={!form.organizationId} value={form.workspaceRole} onChange={set("workspaceRole")}>
-            {INVITABLE_ROLES.map((role) => (
-              <option key={role} value={role}>{ROLE_LABELS[role]}</option>
-            ))}
-          </select>
+          <span className="mt-1 block text-[0.72rem] text-muted">{ROLE_HINTS[form.role]}</span>
         </label>
       </div>
       <Button type="submit" disabled={busy}>Buat akun</Button>
@@ -275,7 +261,7 @@ function CreateAccount({ onCreated }: { onCreated: () => void }) {
   );
 }
 
-function Accounts({ currentUserId, viewerRole }: { currentUserId: string; viewerRole: string }) {
+function Accounts({ currentUserId }: { currentUserId: string }) {
   const queryClient = useQueryClient();
   const [resetId, setResetId] = useState<string | null>(null);
   const [newPassword, setNewPassword] = useState("");
@@ -299,12 +285,12 @@ function Accounts({ currentUserId, viewerRole }: { currentUserId: string; viewer
   }
 
   return (
-    <Section title="Akun" hint="Admin mengelola akun dan membuat ruang kerja. Anggota bergabung lewat undangan; hak mereka atas buku ditentukan oleh peran di ruang kerja.">
-      {viewerRole === "superadmin" ? <CreateAccount onCreated={() => void refresh()} /> : null}
+    <Section title="Akun" hint="Satu peran per akun, berlaku untuk semua buku.">
+      <CreateAccount onCreated={() => void refresh()} />
       {users.isError ? <p className="text-[0.82rem] text-red-800">{readErrorMessage(users.error)}</p> : null}
       {users.data?.map((account) => {
         const self = account.id === currentUserId;
-        const locked = self || (account.role === "superadmin" && viewerRole !== "superadmin");
+        const locked = self;
         return (
           <div key={account.id} className="rounded-lg border border-line p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -317,17 +303,16 @@ function Accounts({ currentUserId, viewerRole }: { currentUserId: string; viewer
                   <span className="rounded-full border border-accent/25 bg-accent-soft px-2.5 py-1 text-[0.7rem] font-medium text-accent-dark">Superadmin</span>
                 ) : (
                 <select
-                  aria-label={`Peran akun ${account.email}`}
-                  className={cn(INPUT, "h-8 w-28")}
+                  aria-label={`Peran ${account.email}`}
+                  className={cn(INPUT, "h-8 w-36")}
                   disabled={locked}
-                  value={account.role === "admin" ? "admin" : "user"}
+                  value={toRole(account.role)}
                   onChange={async (event) => {
-                    await run(authClient.admin.setRole({ userId: account.id, role: event.target.value as "admin" | "user" }), "Peran akun diperbarui.");
+                    await run(authClient.admin.setRole({ userId: account.id, role: event.target.value as AssignableRole }), "Peran diperbarui.");
                     await refresh();
                   }}
                 >
-                  <option value="user">Pengguna</option>
-                  <option value="admin">Admin</option>
+                  <RoleOptions />
                 </select>
                 )}
                 <Button variant="ghost" size="sm" disabled={locked} onClick={() => setResetId(resetId === account.id ? null : account.id)}>Atur kata sandi</Button>
@@ -384,7 +369,7 @@ export function SettingsPage() {
         <Password />
         <TwoFactor enabled={user.twoFactorEnabled === true} />
         <Sessions currentToken={session.session.token} />
-        {isAccountAdmin(user.role) ? <Accounts currentUserId={user.id} viewerRole={user.role ?? "user"} /> : null}
+        {user.role === "superadmin" ? <Accounts currentUserId={user.id} /> : null}
       </main>
     </div>
   );

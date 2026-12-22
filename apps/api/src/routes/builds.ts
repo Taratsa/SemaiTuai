@@ -30,7 +30,7 @@ export const buildRoutes = new Hono();
 
 buildRoutes.post("/books/:bookId/builds", async (c) => {
   const bookId = requireUuidParam(c, "bookId");
-  const { user, book } = await requireBookAccess(c, bookId, "build");
+  const { user, book } = await requireBookAccess(c, bookId, "view");
 
   const chapterList = await db
     .select({ id: chapters.id })

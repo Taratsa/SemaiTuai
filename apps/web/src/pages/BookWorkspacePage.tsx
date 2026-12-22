@@ -14,7 +14,7 @@ import type {
   CropFigureResponse,
 } from "@semai-tuai/shared";
 import { formatBytes } from "@semai-tuai/shared";
-import { canContribute, canEditBook, canManageBook, canShareBook, primaryRole, ROLE_LABELS } from "@semai-tuai/shared/permissions";
+import { canEditBook, ROLE_LABELS, toRole } from "@semai-tuai/shared/permissions";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -36,10 +36,8 @@ import { EditorPane } from "../components/EditorPane";
 import { GuestsDialog, submissionsQuery } from "../components/GuestsDialog";
 import { Modal } from "../components/Modal";
 import { ScanPane } from "../components/ScanPane";
-import { ShareDialog } from "../components/ShareDialog";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { usePageFollow } from "../lib/follow-page";
-import { useWorkspaces } from "../hooks/useWorkspaces";
 import { apiFetch, uploadSourcePdf } from "../lib/api";
 import { pageImageUrl } from "@semai-tuai/shared";
 import { authClient } from "../lib/auth-client";
@@ -127,7 +125,7 @@ function AddChapterModal({
           />
         </label>
         <p className="text-[0.78rem] leading-relaxed text-muted">
-          Bab dibuka dengan judul ini sebagai judul tingkat satu. Semua orang di ruang kerja dapat menyuntingnya
+          Bab dibuka dengan judul ini sebagai judul tingkat satu. Semua editor dapat menyuntingnya
           secara langsung setelah halamannya dibuka.
         </p>
         {error ? (
@@ -176,13 +174,11 @@ export function BookWorkspacePage() {
   const user = session?.user ?? null;
   const isDesktop = useMediaQuery("(min-width: 1024px)");
   const bookQuery = useBook(bookId);
-  const workspacesQuery = useWorkspaces();
 
   const [activeChapterId, setActiveChapterId] = useState<string | null>(null);
   const [activePage, setActivePage] = useState(1);
   const [mobileTab, setMobileTab] = useState<"scan" | "editor">("scan");
   const [buildsOpen, setBuildsOpen] = useState(false);
-  const [shareOpen, setShareOpen] = useState(false);
   const [guestsOpen, setGuestsOpen] = useState(false);
   const [addChapterOpen, setAddChapterOpen] = useState(false);
 
@@ -210,7 +206,6 @@ export function BookWorkspacePage() {
     setPendingFigure(null);
     setUploadError(null);
     setBuildsOpen(false);
-    setShareOpen(false);
   }, [bookId]);
 
   const follow = usePageFollow(`/api/books/${bookId}/page-map`, activePage, setActivePage, setActiveChapterId);
@@ -233,12 +228,9 @@ export function BookWorkspacePage() {
   }, [pageCount, activePage]);
 
   const activeChapter = chapters.find((chapter) => chapter.id === activeChapterId) ?? chapters[0] ?? null;
-  const role = book?.role ?? "viewer";
+  const role = toRole(book?.role);
   const canEdit = canEditBook(role);
-  const canPropose = !canEdit && canContribute(role);
-  const canInvite = canShareBook(role);
-  const canReview = canManageBook(role);
-  const submissions = useQuery(submissionsQuery(bookId, canReview));
+  const submissions = useQuery(submissionsQuery(bookId, canEdit));
   const pendingReviews = submissions.data?.submissions.filter((item) => item.status === "pending").length ?? 0;
   const latestBuild = book?.latestBuild ?? null;
   const buildActive = latestBuild?.status === "queued" || latestBuild?.status === "running";
@@ -333,12 +325,9 @@ export function BookWorkspacePage() {
     return <WorkspaceError message="Buku ini mungkin sudah dihapus, atau Anda tidak memiliki akses ke buku ini." onRetry={() => void bookQuery.refetch()} />;
   }
 
-  const workspaceName =
-    workspacesQuery.workspaces.find((workspace) => workspace.id === book.organizationId)?.name ?? "Ruang kerja";
   const chapterIssues = book.chapters.filter((chapter) => chapter.materializationError);
   const suggestedChapterTitle = `Bab ${book.chapterCount + 1}`;
-  const roleKey = primaryRole(role);
-  const roleLabel = roleKey ? ROLE_LABELS[roleKey] : "Anggota";
+  const roleLabel = ROLE_LABELS[role];
 
   const scanPane = (
     <ScanPane
@@ -348,7 +337,7 @@ export function BookWorkspacePage() {
       pages={book.pages}
       activePage={activePage}
       onActivePageChange={setActivePage}
-      canEdit={canEdit || (canPropose && book.status === "pending")}
+      canEdit={canEdit || book.status === "pending"}
       onUpload={handleUpload}
       uploading={uploading}
       uploadProgress={uploadProgress}
@@ -435,7 +424,7 @@ export function BookWorkspacePage() {
           <BrandMark className="hidden h-8 w-8 shrink-0 sm:block" />
           <div className="hidden min-w-0 md:block">
             <div className="rule-label truncate">
-              {workspaceName} · {languageLabel(book.language)}
+              {languageLabel(book.language)}
             </div>
             <h1 className="max-w-[14rem] truncate font-display text-[1.16rem] leading-tight font-semibold tracking-tight text-ink lg:max-w-[18rem]">
               {book.title}
@@ -445,7 +434,7 @@ export function BookWorkspacePage() {
 
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <PublicNav compact className="hidden md:flex" />
-          {canReview ? (
+          {canEdit ? (
             <Button variant="ghost" size="sm" onClick={() => setGuestsOpen(true)} title="Penyuntingan tamu">
               <UserCheck className="h-4 w-4" />
               <span className="hidden md:inline">Tamu</span>
@@ -454,15 +443,11 @@ export function BookWorkspacePage() {
               ) : null}
             </Button>
           ) : null}
-          {canPropose ? (
+          {!canEdit ? (
             <Link to="/guest/$token" params={{ token: `member-${bookId}` }} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-accent/30 bg-accent-soft px-3 text-[0.8rem] font-medium text-accent-dark">
               <PenLine className="h-4 w-4" /> Usulkan perubahan
             </Link>
           ) : null}
-          <Button variant="ghost" size="sm" onClick={() => setShareOpen(true)} title="Bagikan ruang kerja">
-            <Users className="h-4 w-4" />
-            <span className="hidden md:inline">Bagikan</span>
-          </Button>
           <Button
             variant={buildActive ? "outline" : "primary"}
             size="sm"
@@ -488,8 +473,8 @@ export function BookWorkspacePage() {
 
       {book.status === "pending" ? (
         <div className="flex flex-wrap items-center gap-2 border-b border-amber/25 bg-amber-soft px-4 py-2 text-[0.8rem] text-ink">
-          <span className="mr-auto">Buku usulan ini menunggu persetujuan admin.</span>
-          {canReview ? (
+          <span className="mr-auto">Buku usulan ini menunggu persetujuan editor.</span>
+          {canEdit ? (
             <>
               <Button size="sm" onClick={() => void decideBook(true)}>Setujui buku</Button>
               <Button size="sm" variant="outline" onClick={() => void decideBook(false)}>Tolak dan hapus</Button>
@@ -560,14 +545,7 @@ export function BookWorkspacePage() {
       ) : null}
 
       <BuildsDialog open={buildsOpen} onClose={() => setBuildsOpen(false)} book={book} />
-      {canReview ? <GuestsDialog open={guestsOpen} onClose={() => setGuestsOpen(false)} bookId={bookId} publicContrib={book.publicContrib} publicListed={book.publicListed} completed={book.completed} /> : null}
-      <ShareDialog
-        open={shareOpen}
-        onClose={() => setShareOpen(false)}
-        organizationId={book.organizationId}
-        workspaceName={workspaceName}
-        canInvite={canInvite}
-      />
+      {canEdit ? <GuestsDialog open={guestsOpen} onClose={() => setGuestsOpen(false)} bookId={bookId} publicContrib={book.publicContrib} publicListed={book.publicListed} completed={book.completed} /> : null}
       <AddChapterModal
         open={addChapterOpen}
         onClose={() => setAddChapterOpen(false)}

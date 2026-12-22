@@ -27,7 +27,7 @@ Markdown is canonical. Yjs is only the live-editing state.
 ## Stack
 
 Bun 1.5 · TypeScript 7 · React 19 + Vite · Tailwind 4 · TanStack Router/Query · Tiptap 3 (Markdown,
-Collaboration) · Hocuspocus 4 · Better Auth (organization plugin, roles) · Hono · Drizzle + PostgreSQL ·
+Collaboration) · Hocuspocus 4 · Better Auth (admin and two-factor plugins) · Hono · Drizzle + PostgreSQL ·
 BullMQ (ioredis adapter) · poppler/qpdf · Pandoc · EPUBCheck (`epubcheck-standalone`, the official W3C
 validator compiled to JavaScript — no Java anywhere).
 
@@ -37,22 +37,22 @@ authorization checks.
 ## Guest editing
 
 Guests need no account or link: on `/koleksi` they open any book marked **open for contributions**, edit a
-private copy of a chapter (or propose a new one), and submit it under their name. An owner or admin approves it
-in the book's **Tamu** dialog; approval merges it onto the current text.
+private copy of a chapter (or propose a new one), and submit it under their name. An editor approves it
+on **Tinjauan** (`/tinjauan`) or in the book's **Tamu** dialog; approval merges it onto the current text.
 
 ## Importing an EPUB
 
-**Import EPUB** on the dashboard (owner, admin, editor; up to 100 MB) creates a new book: one chapter per
+**Import EPUB** on the dashboard (any account; up to 100 MB) creates a new book: one chapter per
 reading-order document, with metadata and images. Styles, fonts, scripts, and links other than web or mail
 are dropped, and footnotes or complex layouts may be simplified. DRM-protected files are refused. An imported
 book has no page scans unless you upload a PDF to it.
 
 ## Approval and the public collection
 
-Only the superadmin and workspace owners/admins change a book directly. Editors and guests send proposals that
-an owner or admin approves; editors' new books stay "pending" until approved. A book can be opened to the public
-collection (`/koleksi`, off by default): anyone can then read it and its scans and propose changes under their
-name. Account requests: redaksi@taratsa.id.
+Only editors (and the superadmin) change a book directly. Contributors and guests send proposals that an editor
+approves; contributors' new books stay "pending" until approved. Everything waiting is listed on `/tinjauan`. A
+book can be opened to the public collection (`/koleksi`, off by default): anyone can then read it and its scans
+and propose changes under their name. Account requests: redaksi@taratsa.id.
 
 Publishing is per book and off by default (**Tamu** dialog). *Listed* books appear on `/koleksi` and in the
 public change log `/riwayat` with contributors' display names (never emails); *open* books can also be read and
@@ -60,29 +60,24 @@ edited by proposal; *completed* moves a book to the finished section.
 
 ## Accounts and roles
 
-Sign-up is invite only: a new account needs a pending invitation link and the email it was sent to
-(invitations are copy-link, no SMTP). Create the first admin on the server:
+There is no sign-up: the superadmin creates accounts under **Pengaturan → Akun**. Create the superadmin on the
+server:
 
 ```bash
 docker compose exec api bun packages/auth/src/create-admin.ts you@example.com "Your Name"
 docker compose exec api bun packages/auth/src/create-admin.ts you@example.com --reset-2fa   # lost phone
-docker compose exec api bun packages/auth/src/create-admin.ts you@example.com --superadmin
 ```
 
-| Account role | Can |
-| --- | --- |
-| superadmin | create accounts (**Pengaturan → Akun**, optionally into a workspace); everything an admin can, and owns every workspace; admins can't change it |
-| admin | create workspaces; change account roles, set passwords, disable and enable accounts |
-| user | use the workspaces they were invited to |
+Each account has one role, applied to every book. Every signed-in account can read all books and build EPUBs.
 
-| Workspace role | Can |
+| Role | Can |
 | --- | --- |
-| owner, admin | edit and build; invite, change roles, remove members; publishing and approvals |
-| editor | **propose** chapter changes, new chapters, new books and imports; build |
-| reviewer, viewer | read only, in REST and in the collab socket |
+| superadmin | everything an editor can, plus create accounts, change roles, set passwords, disable accounts |
+| editor | edit directly, approve or reject proposals, publish |
+| contributor | **propose** chapter changes, new chapters, new books and imports |
 
-Account admins get no automatic access to other people's workspaces. **Settings** has profile, password,
-signed-in devices, and two-factor sign-in (authenticator app plus backup codes).
+**Settings** also has profile, password, signed-in devices, and two-factor sign-in (authenticator app plus
+backup codes).
 
 ## Local development
 

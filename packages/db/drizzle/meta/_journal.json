@@ -57,6 +57,13 @@
       "when": 1797952403891,
       "tag": "0007_strange_human_cannonball",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797954290170,
+      "tag": "0008_typical_mentallo",
+      "breakpoints": true
     }
   ]
 }

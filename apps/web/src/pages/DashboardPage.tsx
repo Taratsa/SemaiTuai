@@ -2,14 +2,12 @@ import { useEffect, useState, type FormEvent, useRef, } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import type { BookSummary, BuildSummary, SourceStatus } from "@semai-tuai/shared";
-import { isAccountAdmin } from "@semai-tuai/shared/permissions";
+import { ROLE_LABELS, toRole } from "@semai-tuai/shared/permissions";
 import { LANGUAGE_SUGGESTIONS, MAX_EPUB_BYTES } from "@semai-tuai/shared";
 import {
   FileUp,
   ArrowUpRight,
   BookPlus,
-  Building2,
-  ChevronDown,
   FileText,
   LoaderCircle,
   LogOut,
@@ -17,7 +15,6 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { PublicNav } from "../components/PublicNav";
-import { AccountContact } from "../components/Contact";
 import { Brand, BrandMark } from "../components/Brand";
 import { Button } from "../components/Button";
 import { Modal } from "../components/Modal";
@@ -31,9 +28,7 @@ import {
   initials,
   languageLabel,
   readErrorMessage,
-  slugifyWorkspace,
 } from "../lib/utils";
-import { useWorkspaces } from "../hooks/useWorkspaces";
 
 const SPINES = ["#b44622", "#3c5a48", "#b57d22", "#2f5d8a", "#8a4f9e", "#a33a55"];
 
@@ -131,108 +126,8 @@ function FullPageLoader() {
     <div className="paper-grain flex min-h-screen items-center justify-center">
       <div className="flex flex-col items-center gap-4">
         <BrandMark className="h-12 w-12 animate-pulse" />
-        <span className="rule-label">Membuka ruang kerja Anda</span>
+        <span className="rule-label">Membuka daftar buku</span>
       </div>
-    </div>
-  );
-}
-
-function WorkspaceOnboarding({ onCreated }: { onCreated: (id: string) => void }) {
-  const [name, setName] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [creating, setCreating] = useState(false);
-
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const trimmed = name.trim();
-    if (trimmed.length < 2) {
-      setError("Beri nama ruang kerja Anda minimal 2 karakter.");
-      return;
-    }
-    setError(null);
-    setCreating(true);
-    try {
-      const result = await authClient.organization.create({ name: trimmed, slug: slugifyWorkspace(trimmed) });
-      if (result.error || !result.data) {
-        setError(result.error?.message ?? "Tidak dapat membuat ruang kerja.");
-        return;
-      }
-      toast.success(`${trimmed} sudah siap.`);
-      onCreated(result.data.id);
-    } catch (cause) {
-      setError(readErrorMessage(cause));
-    } finally {
-      setCreating(false);
-    }
-  }
-
-  return (
-    <div className="paper-grain flex min-h-screen flex-col">
-      <header className="px-6 py-6 sm:px-10">
-        <Brand />
-      </header>
-      <main className="mx-auto flex w-full max-w-5xl flex-1 items-center px-6 pb-20 sm:px-10">
-        <div className="grid w-full overflow-hidden rounded-3xl border border-line bg-surface shadow-[0_30px_80px_-50px_rgba(29,26,22,0.45)] lg:grid-cols-[1.05fr_0.95fr]">
-          <div className="relative hidden flex-col justify-between overflow-hidden bg-ink p-10 text-paper lg:flex xl:p-12">
-            <div
-              className="pointer-events-none absolute inset-0"
-              style={{
-                backgroundImage:
-                  "radial-gradient(circle at 85% 15%, rgba(180,70,34,0.42), transparent 40%), radial-gradient(circle at 5% 95%, rgba(60,90,72,0.4), transparent 42%)",
-              }}
-            />
-            <div className="relative rule-label !text-paper/45">Langkah pertama</div>
-            <div className="relative">
-              <div className="font-display text-[3.3rem] leading-[0.98] font-medium tracking-[-0.03em]">
-                Setiap buku
-                <br />
-                butuh <em className="text-[#e9b59c]">meja kerja</em>.
-              </div>
-              <p className="mt-5 max-w-sm text-[0.92rem] leading-relaxed text-paper/60">
-                Ruang kerja menampung tim, buku, dan setiap revisi Markdown yang tersimpan. Anda dapat mengundang
-                kolaborator setelah ruang kerja dibuat.
-              </p>
-            </div>
-            <div className="relative flex items-center gap-3 border-t border-paper/12 pt-5 text-[0.78rem] text-paper/50">
-              <span className="font-mono text-[0.68rem] tracking-[0.15em] text-[#e9b59c]/80 uppercase">Berikutnya</span>
-              Unggah PDF pindaian, buka bab pertama, undang editor.
-            </div>
-          </div>
-
-          <div className="p-7 sm:p-10">
-            <div className="rule-label mb-3">Penyiapan ruang kerja</div>
-            <h1 className="font-display text-[2.25rem] leading-[1.03] font-medium tracking-[-0.025em] text-ink">
-              Apa nama ruang kerja Anda?
-            </h1>
-            <p className="mt-3 text-[0.9rem] leading-relaxed text-ink-soft">
-              Ini rumah bersama untuk buku dan kolaborator Anda. Anda bisa bekerja sendiri — atau mengundang
-              editor dan peninjau nanti.
-            </p>
-            <form onSubmit={onSubmit} className="mt-7 space-y-4">
-              <label className="block">
-                <span className="mb-1.5 block text-[0.78rem] font-medium tracking-wide text-ink-soft">Nama ruang kerja</span>
-                <input
-                  autoFocus
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                  placeholder="Penerbit Taut"
-                  maxLength={60}
-                  className="h-11 w-full rounded-lg border border-line-strong bg-surface px-3.5 text-sm text-ink placeholder:text-muted/65 focus:border-accent focus:ring-2 focus:ring-accent/15 focus:outline-none"
-                />
-              </label>
-              {error ? (
-                <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-[0.82rem] text-red-800">
-                  {error}
-                </div>
-              ) : null}
-              <Button type="submit" size="lg" className="w-full" disabled={creating}>
-                {creating ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <ArrowUpRight className="h-4 w-4" />}
-                {creating ? "Menyiapkan…" : "Buat ruang kerja"}
-              </Button>
-            </form>
-          </div>
-        </div>
-      </main>
     </div>
   );
 }
@@ -241,7 +136,7 @@ const FIELD_CLASS =
   "h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink placeholder:text-muted/65 focus:border-accent focus:ring-2 focus:ring-accent/15 focus:outline-none";
 
 /** Opens a file picker and turns the chosen EPUB into a new book. */
-function ImportEpubButton({ organizationId, label, variant = "outline" }: { organizationId: string; label: string; variant?: "outline" | "ghost" }) {
+function ImportEpubButton({ label }: { label: string }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const input = useRef<HTMLInputElement>(null);
@@ -254,7 +149,7 @@ function ImportEpubButton({ organizationId, label, variant = "outline" }: { orga
     }
     setBusy(true);
     try {
-      const result = await apiFetch<{ bookId: string | null }>(`/api/books/import?organizationId=${organizationId}`, {
+      const result = await apiFetch<{ bookId: string | null }>("/api/books/import", {
         method: "POST",
         headers: { "Content-Type": "application/epub+zip", "X-Filename": encodeURIComponent(file.name) },
         body: file,
@@ -287,7 +182,7 @@ function ImportEpubButton({ organizationId, label, variant = "outline" }: { orga
           if (file) void importFile(file);
         }}
       />
-      <Button size="lg" variant={variant} disabled={busy} onClick={() => input.current?.click()}>
+      <Button size="lg" variant="outline" disabled={busy} onClick={() => input.current?.click()}>
         {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <FileUp className="h-4 w-4" />}
         {busy ? "Mengimpor…" : label}
       </Button>
@@ -295,15 +190,7 @@ function ImportEpubButton({ organizationId, label, variant = "outline" }: { orga
   );
 }
 
-function NewBookModal({
-  open,
-  onClose,
-  organizationId,
-}: {
-  open: boolean;
-  onClose: () => void;
-  organizationId: string;
-}) {
+function NewBookModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [title, setTitle] = useState("");
@@ -334,9 +221,9 @@ function NewBookModal({
     try {
       const result = await apiFetch<{ book: { id: string } }>("/api/books", {
         method: "POST",
-        json: { organizationId, title, subtitle, author, language },
+        json: { title, subtitle, author, language },
       });
-      await queryClient.invalidateQueries({ queryKey: ["books", organizationId] });
+      await queryClient.invalidateQueries({ queryKey: ["books"] });
       toast.success("Buku dibuat. Unggah pindaian untuk memulai.");
       onClose();
       void navigate({ to: "/books/$bookId", params: { bookId: result.book.id } });
@@ -400,7 +287,7 @@ function NewBookModal({
         </label>
         <p className="text-[0.78rem] leading-relaxed text-muted">
           Kami akan membuat bab pertama dengan naskah Markdown kosong. Anda dapat menambah bab, mengisi data
-          penerbit, dan mengunggah PDF di ruang kerja.
+          penerbit, dan mengunggah PDF di halaman buku.
         </p>
         {error ? (
           <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-[0.82rem] text-red-800">
@@ -425,9 +312,7 @@ export function DashboardPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { data: session, isPending: sessionPending } = authClient.useSession();
-  const workspacesQuery = useWorkspaces();
-  const activeWorkspaceId = workspacesQuery.activeWorkspaceId;
-  const booksQuery = useBooks(activeWorkspaceId);
+  const booksQuery = useBooks(Boolean(session));
   const [newBookOpen, setNewBookOpen] = useState(false);
 
   const user = session?.user ?? null;
@@ -438,47 +323,8 @@ export function DashboardPage() {
     }
   }, [sessionPending, user, navigate]);
 
-  if (sessionPending || workspacesQuery.isPending) {
-    return <FullPageLoader />;
-  }
-  if (!user) return <FullPageLoader />;
+  if (sessionPending || !user) return <FullPageLoader />;
 
-  if (workspacesQuery.isError) {
-    return (
-      <div className="paper-grain flex min-h-screen flex-col items-center justify-center gap-4 px-6 text-center">
-        <Brand />
-        <p className="mt-4 max-w-md text-sm text-ink-soft">{readErrorMessage(workspacesQuery.error)}</p>
-        <Button variant="outline" onClick={() => void workspacesQuery.refetch()}>
-          Coba lagi
-        </Button>
-      </div>
-    );
-  }
-
-  if (workspacesQuery.workspaces.length === 0 && !isAccountAdmin(user.role)) {
-    return (
-      <div className="paper-grain flex h-dvh flex-col items-center justify-center gap-4 px-6 text-center">
-        <Brand />
-        <p className="max-w-sm text-[0.9rem] text-ink-soft">Anda belum tergabung dalam ruang kerja. Minta tautan undangan kepada pemilik atau admin.</p>
-        <AccountContact className="text-[0.85rem] text-ink-soft" />
-        <PublicNav />
-        <Link to="/settings" className="text-[0.85rem] font-medium text-accent-dark underline">Pengaturan akun</Link>
-      </div>
-    );
-  }
-
-  if (workspacesQuery.workspaces.length === 0) {
-    return (
-      <WorkspaceOnboarding
-        onCreated={(id) => {
-          workspacesQuery.setActiveWorkspaceId(id);
-          void workspacesQuery.refetch();
-        }}
-      />
-    );
-  }
-
-  const activeWorkspace = workspacesQuery.activeWorkspace;
   const books = booksQuery.data ?? [];
 
   async function signOut() {
@@ -493,31 +339,9 @@ export function DashboardPage() {
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5 sm:px-8">
           <Brand />
           <div className="flex items-center gap-2.5">
-            {workspacesQuery.workspaces.length > 1 ? (
-              <label className="relative hidden items-center sm:flex">
-                <Building2 className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-muted" />
-                <select
-                  aria-label="Ruang kerja aktif"
-                  value={workspacesQuery.activeWorkspaceId ?? ""}
-                  onChange={(event) => workspacesQuery.setActiveWorkspaceId(event.target.value)}
-                  className="h-9 appearance-none rounded-full border border-line bg-paper pr-8 pl-8 text-[0.8rem] font-medium text-ink-soft focus:border-accent focus:outline-none"
-                >
-                  {workspacesQuery.workspaces.map((workspace) => (
-                    <option key={workspace.id} value={workspace.id}>
-                      {workspace.name}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-muted" />
-              </label>
-            ) : (
-              <span className="hidden items-center gap-2 rounded-full border border-line bg-paper px-3.5 py-1.5 text-[0.8rem] font-medium text-ink-soft sm:inline-flex">
-                <Building2 className="h-3.5 w-3.5 text-muted" />
-                {activeWorkspace?.name}
-              </span>
-            )}
-
-            <div className="hidden h-6 w-px bg-line sm:block" />
+            <span className="hidden rounded-full border border-line bg-paper px-3.5 py-1.5 text-[0.8rem] font-medium text-ink-soft sm:inline">
+              {ROLE_LABELS[toRole(user.role)]}
+            </span>
 
             <div className="flex items-center gap-2">
               <span
@@ -543,18 +367,18 @@ export function DashboardPage() {
       <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-10 sm:px-8 sm:py-12">
         <div className="flex flex-col justify-between gap-6 border-b border-line pb-7 sm:flex-row sm:items-end">
           <div>
-            <div className="rule-label mb-2.5">{activeWorkspace?.name ?? "Ruang kerja"} · buku</div>
+            <div className="rule-label mb-2.5">Buku</div>
             <h1 className="font-display text-[2.7rem] leading-[1.02] font-medium tracking-[-0.03em] text-ink sm:text-[3.1rem]">
               Di meja kerja.
             </h1>
             <p className="mt-2.5 max-w-xl text-[0.92rem] leading-relaxed text-ink-soft">
               {books.length > 0
                 ? `${books.length} buku sedang dikerjakan. Lanjutkan salah satunya, atau mulai yang baru dari pindaian baru.`
-                : "Belum ada yang dikerjakan. Mulai dengan PDF pindaian — ruang kerja akan mengolahnya dari gambar halaman hingga EPUB yang sudah diperiksa."}
+                : "Belum ada yang dikerjakan. Mulai dengan PDF pindaian — aplikasi akan mengolahnya dari gambar halaman hingga EPUB yang sudah diperiksa."}
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap gap-2 self-start sm:self-auto">
-            {activeWorkspaceId ? <ImportEpubButton organizationId={activeWorkspaceId} label="Impor EPUB" /> : null}
+            <ImportEpubButton label="Impor EPUB" />
             <Button size="lg" onClick={() => setNewBookOpen(true)}>
               <BookPlus className="h-4 w-4" />
               Mulai buku baru
@@ -586,7 +410,7 @@ export function DashboardPage() {
               Rak masih kosong.
             </h2>
             <p className="mt-2 max-w-md text-[0.9rem] leading-relaxed text-ink-soft">
-              Buat buku, unggah PDF pindaian, lalu ruang kerja akan menyandingkan pindaian dengan naskah
+              Buat buku, unggah PDF pindaian, lalu aplikasi akan menyandingkan pindaian dengan naskah
               Markdown yang dapat Anda garap bersama tim.
             </p>
             <div className="mt-6 flex flex-wrap justify-center gap-2">
@@ -594,7 +418,7 @@ export function DashboardPage() {
                 <Plus className="h-4 w-4" />
                 Buat buku pertama Anda
               </Button>
-              {activeWorkspaceId ? <ImportEpubButton organizationId={activeWorkspaceId} label="Unggah EPUB" /> : null}
+              <ImportEpubButton label="Unggah EPUB" />
             </div>
           </div>
         ) : (
@@ -611,9 +435,7 @@ export function DashboardPage() {
         </footer>
       </main>
 
-      {activeWorkspaceId ? (
-        <NewBookModal open={newBookOpen} onClose={() => setNewBookOpen(false)} organizationId={activeWorkspaceId} />
-      ) : null}
+      <NewBookModal open={newBookOpen} onClose={() => setNewBookOpen(false)} />
     </div>
   );
 }

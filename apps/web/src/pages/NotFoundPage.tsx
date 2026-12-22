@@ -10,7 +10,7 @@ export function NotFoundPage() {
         Halaman ini tidak ada dalam naskah.
       </h1>
       <p className="mt-3 max-w-md text-[0.9rem] text-ink-soft">
-        Tautan mungkin sudah usang, atau bukunya telah dipindahkan. Kembali ke ruang kerja Anda dan lanjutkan dari rak.
+        Tautan mungkin sudah usang, atau bukunya telah dipindahkan. Kembali ke daftar buku Anda dan lanjutkan dari rak.
       </p>
       <Link
         to="/"

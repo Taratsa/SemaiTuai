@@ -21,9 +21,6 @@ export type SourceStatus = (typeof SOURCE_STATUSES)[number];
 export const BUILD_STATUSES = ["queued", "running", "succeeded", "failed"] as const;
 export type BuildStatus = (typeof BUILD_STATUSES)[number];
 
-export const INVITABLE_ROLES = ["admin", "editor", "reviewer", "viewer"] as const;
-export type InvitableRole = (typeof INVITABLE_ROLES)[number];
-
 export const LANGUAGE_SUGGESTIONS = [
   { code: "en", label: "Inggris" },
   { code: "id", label: "Indonesia" },
@@ -159,7 +156,6 @@ export interface ChapterSummary {
 
 export interface BookSummary {
   id: string;
-  organizationId: string;
   title: string;
   subtitle: string;
   author: string;
@@ -167,7 +163,7 @@ export interface BookSummary {
   publisher: string;
   rights: string;
   description: string;
-  /** "pending" until an owner or admin approves a book proposed by an editor. */
+  /** "pending" until an editor approves a book proposed by a contributor. */
   status: string;
   publicContrib: boolean;
   publicListed: boolean;
@@ -327,8 +323,16 @@ export interface SubmissionReview extends SubmissionSummary {
   conflict: boolean;
 }
 
+export interface ReviewQueue {
+  /** False for contributors; the lists are then empty. */
+  canReview: boolean;
+  submissions: (SubmissionSummary & { bookId: string; bookTitle: string })[];
+  /** Books proposed by contributors, waiting for approval. */
+  books: { id: string; title: string; proposedBy: string; createdAt: string }[];
+}
+
 export interface GuestBook {
-  /** True for a signed-in editor, whose account name is used. */
+  /** True for a signed-in contributor, whose account name is used. */
   member: boolean;
   title: string;
   author: string;
@@ -369,9 +373,9 @@ export interface CollectionBook {
   contributors: string[];
   completed: boolean;
   openForContributions: boolean;
-  /** False for a book only its workspace members can see here. */
+  /** False for a book only signed-in people can see here. */
   published: boolean;
-  /** The viewer belongs to the book's workspace. */
+  /** The viewer is signed in and can open the book. */
   mine: boolean;
 }
 
@@ -393,13 +397,3 @@ export interface ChangeEntry {
   approvedBy: string | null;
   at: string;
 }
-
-export const createAccountSchema = z.object({
-  name: trimmedString(80).min(2, "Nama minimal 2 karakter"),
-  email: z.email().trim().toLowerCase(),
-  password: z.string().min(8, "Kata sandi minimal 8 karakter").max(128),
-  role: z.enum(["user", "admin"]),
-  /** Workspace to join; omitted creates an account without one. */
-  organizationId: z.string().min(1).optional(),
-  workspaceRole: z.enum(INVITABLE_ROLES).default("editor"),
-});

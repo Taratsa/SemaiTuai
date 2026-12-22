@@ -17,11 +17,11 @@ function BookEntry({ book }: { book: CollectionBook }) {
         {book.pageCount > 0 ? ` · ${book.pageCount} halaman pindaian` : ""} · diperbarui {formatRelativeTime(book.updatedAt)}
       </p>
       {book.contributors.length > 0 ? <p className="mt-2 text-[0.76rem] text-ink-soft">Kontributor: {book.contributors.join(", ")}</p> : null}
-      {book.published ? null : <p className="mt-2 text-[0.72rem] font-medium text-amber">Belum publik: hanya anggota ruang kerja yang melihatnya di sini.</p>}
+      {book.published ? null : <p className="mt-2 text-[0.72rem] font-medium text-amber">Belum publik: hanya pengguna yang sudah masuk yang melihatnya.</p>}
       <div className="mt-auto flex flex-wrap items-center gap-3 pt-4">
         {book.mine ? (
           <Link to="/books/$bookId" params={{ bookId: book.id }} className="inline-flex h-10 items-center rounded-lg border border-line-strong px-4 text-sm font-medium text-ink hover:bg-paper">
-            Buka di ruang kerja
+            Buka buku
           </Link>
         ) : null}
         {book.openForContributions && !book.mine ? (
@@ -45,7 +45,7 @@ export function CollectionPage() {
     { title: "Koleksi selesai", books: list.filter((book) => book.completed), empty: "Belum ada buku yang selesai." },
   ];
   return (
-    <PublicShell title="Koleksi" intro="Karya yang sedang dikerjakan dan yang sudah selesai. Buku yang terbuka bisa dibantu siapa saja dengan mencantumkan nama; setiap usulan ditinjau admin.">
+    <PublicShell title="Koleksi" intro="Karya yang sedang dikerjakan dan yang sudah selesai. Buku yang terbuka bisa dibantu siapa saja dengan mencantumkan nama; setiap usulan ditinjau editor.">
       {collection.isPending ? <LoaderCircle className="mt-10 h-5 w-5 animate-spin text-accent" /> : null}
       {collection.isError ? <p className="mt-10 text-sm text-red-800">{readErrorMessage(collection.error)}</p> : null}
       {collection.data

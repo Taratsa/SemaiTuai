@@ -118,7 +118,7 @@ function UploadDropzone({
         </h3>
         <p className="mt-2 max-w-sm text-[0.85rem] leading-relaxed text-ink-soft">
           {uploading
-            ? "Biarkan tab ini terbuka selama berkas disimpan ke ruang kerja."
+            ? "Biarkan tab ini terbuka selama berkas disimpan ke server."
             : "Setiap halaman diubah menjadi gambar web yang tajam, sehingga naskah dapat berdampingan dengannya."}
         </p>
 
@@ -153,7 +153,7 @@ function UploadDropzone({
               </Button>
               <span className="text-[0.78rem] text-muted">atau letakkan di sini</span>
             </div>
-            <p className="mt-4 text-[0.72rem] text-muted">Hanya PDF · maksimal 500 MB · tersimpan di penyimpanan ruang kerja Anda</p>
+            <p className="mt-4 text-[0.72rem] text-muted">Hanya PDF · maksimal 500 MB · tersimpan di penyimpanan server</p>
           </>
         )}
 

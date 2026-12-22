@@ -8,7 +8,7 @@ import {
   formatDateTime,
   LANGUAGE_SUGGESTIONS,
 } from "@semai-tuai/shared";
-import { canBuildBook, canEditBook } from "@semai-tuai/shared/permissions";
+import { canEditBook } from "@semai-tuai/shared/permissions";
 import {
   BookOpenCheck,
   CheckCircle2,
@@ -138,7 +138,6 @@ export function BuildsDialog({
 }) {
   const queryClient = useQueryClient();
   const canEdit = canEditBook(book.role);
-  const canBuild = canBuildBook(book.role);
   const [form, setForm] = useState<MetadataForm>(() => formFromBook(book));
   const [saving, setSaving] = useState(false);
   const [building, setBuilding] = useState(false);
@@ -160,10 +159,10 @@ export function BuildsDialog({
     if (!open) return;
     if (wasActiveRef.current && !buildsActive) {
       void queryClient.invalidateQueries({ queryKey: ["book", book.id] });
-      void queryClient.invalidateQueries({ queryKey: ["books", book.organizationId] });
+      void queryClient.invalidateQueries({ queryKey: ["books"] });
     }
     wasActiveRef.current = buildsActive;
-  }, [buildsActive, open, queryClient, book.id, book.organizationId]);
+  }, [buildsActive, open, queryClient, book.id]);
 
   const isDirty =
     form.title !== book.title ||
@@ -185,7 +184,7 @@ export function BuildsDialog({
       await apiFetch(`/api/books/${book.id}`, { method: "PATCH", json: form });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["book", book.id] }),
-        queryClient.invalidateQueries({ queryKey: ["books", book.organizationId] }),
+        queryClient.invalidateQueries({ queryKey: ["books"] }),
       ]);
       if (showToast) toast.success("Detail buku disimpan.");
     } catch (cause) {
@@ -215,7 +214,7 @@ export function BuildsDialog({
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["builds", book.id] }),
         queryClient.invalidateQueries({ queryKey: ["book", book.id] }),
-        queryClient.invalidateQueries({ queryKey: ["books", book.organizationId] }),
+        queryClient.invalidateQueries({ queryKey: ["books"] }),
       ]);
     } catch (cause) {
       setError(readErrorMessage(cause));
@@ -366,19 +365,15 @@ export function BuildsDialog({
                 </p>
               </div>
             </div>
-            <Button onClick={() => void onBuild()} disabled={!canBuild || busy || buildsActive} className="shrink-0">
+            <Button onClick={() => void onBuild()} disabled={busy || buildsActive} className="shrink-0">
               {building || buildsActive ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
-              {buildsActive ? "Membuat…" : canBuild ? "Buat EPUB" : "Khusus editor"}
+              {buildsActive ? "Membuat…" : "Buat EPUB"}
             </Button>
           </div>
-          {canEdit ? (
-            <p className="mt-3 text-[0.73rem] leading-relaxed text-muted">
-              Bab yang sedang disunting disimpan lebih dulu, sehingga hasilnya mencakup suntingan kolaborator lain.
-              EPUB yang lolos disimpan beserta SHA-256 dan log pembuatannya.
-            </p>
-          ) : (
-            <p className="mt-3 text-[0.73rem] text-muted">Peran Anda dapat mengunduh EPUB yang sudah jadi, tetapi tidak dapat membuatnya.</p>
-          )}
+          <p className="mt-3 text-[0.73rem] leading-relaxed text-muted">
+            Bab yang sedang disunting disimpan lebih dulu, sehingga hasilnya mencakup suntingan kolaborator lain.
+            EPUB yang lolos disimpan beserta SHA-256 dan log pembuatannya.
+          </p>
         </section>
 
         {error ? (

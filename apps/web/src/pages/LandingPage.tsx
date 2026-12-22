@@ -15,10 +15,10 @@ const STEPS = [
 const FEATURES = [
   { icon: PenLine, title: "Markdown sebagai sumber utama", body: "Setiap perubahan tersimpan sebagai revisi Markdown, bukan format tertutup milik editor." },
   { icon: Users, title: "Kolaborasi langsung", body: "Lihat kursor rekan Anda dan kerjakan bab yang sama tanpa saling menimpa." },
-  { icon: UserCheck, title: "Suntingan tamu dengan persetujuan", body: "Bagikan tautan kepada tamu. Usulan mereka baru masuk ke buku setelah disetujui admin." },
+  { icon: UserCheck, title: "Suntingan tamu dengan persetujuan", body: "Tamu membantu lewat halaman Koleksi. Usulan mereka baru masuk ke buku setelah disetujui editor." },
   { icon: FileUp, title: "Gambar dari pindaian", body: "Potong ilustrasi langsung dari halaman pindaian dan sisipkan ke dalam naskah." },
   { icon: BookOpenCheck, title: "Impor EPUB", body: "Bawa buku lama ke meja kerja: bab, gambar, dan metadata ikut terbaca." },
-  { icon: ShieldCheck, title: "Akses terjaga", body: "Akun hanya lewat undangan, peran per ruang kerja, dan verifikasi dua langkah." },
+  { icon: ShieldCheck, title: "Akses terjaga", body: "Akun dibuat oleh pengelola, peran per akun, dan verifikasi dua langkah." },
 ];
 
 export function LandingPage() {
@@ -39,12 +39,12 @@ export function LandingPage() {
             Dari halaman pindaian menjadi <em className="text-accent">buku digital</em>.
           </h1>
           <p className="mt-6 max-w-xl text-[1.02rem] leading-relaxed text-ink-soft">
-            semai-tuai adalah ruang kerja bersama untuk mengubah pindaian PDF menjadi EPUB yang rapi, bab demi bab,
+            semai-tuai adalah tempat bersama untuk mengubah pindaian PDF menjadi EPUB yang rapi, bab demi bab,
             bersama tim redaksi Anda.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-4">
             <Link to="/login" search={{}} className={`${CTA} bg-accent text-surface hover:bg-accent-dark`}>
-              Masuk ke ruang kerja <ArrowRight className="h-4 w-4" />
+              Masuk <ArrowRight className="h-4 w-4" />
             </Link>
             <Link to="/koleksi" className={`${CTA} border border-line-strong bg-surface text-ink hover:bg-paper`}>
               Lihat koleksi dan bantu

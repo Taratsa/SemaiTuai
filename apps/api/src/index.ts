@@ -6,7 +6,6 @@ import { HttpError } from "./http";
 import { assetRoutes } from "./routes/assets";
 import { bookRoutes } from "./routes/books";
 import { buildRoutes } from "./routes/builds";
-import { accountRoutes } from "./routes/accounts";
 import { publicRoutes } from "./routes/public";
 import { guestRoutes } from "./routes/guest";
 import { sessionRoutes } from "./routes/session";
@@ -24,7 +23,6 @@ app.route("/api", assetRoutes);
 app.route("/api", buildRoutes);
 app.route("/api", guestRoutes);
 app.route("/api", publicRoutes);
-app.route("/api", accountRoutes);
 
 app.notFound((c) => c.json({ error: "Tidak ditemukan" }, 404));
 

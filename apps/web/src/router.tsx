@@ -7,7 +7,7 @@ import { CollectionPage } from "./pages/CollectionPage";
 import { HomePage } from "./pages/HomePage";
 import { LeaderboardPage } from "./pages/LeaderboardPage";
 import { GuestPage } from "./pages/GuestPage";
-import { InvitePage } from "./pages/InvitePage";
+import { ReviewsPage } from "./pages/ReviewsPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { SettingsPage } from "./pages/SettingsPage";
 
@@ -22,16 +22,7 @@ const loginRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): { next?: string } => ({
     next: typeof search.next === "string" ? search.next : undefined,
   }),
-  component: () => <AuthPage mode="login" />,
-});
-
-const registerRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/register",
-  validateSearch: (search: Record<string, unknown>): { next?: string } => ({
-    next: typeof search.next === "string" ? search.next : undefined,
-  }),
-  component: () => <AuthPage mode="register" />,
+  component: AuthPage,
 });
 
 const dashboardRoute = createRoute({
@@ -44,12 +35,6 @@ const bookRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/books/$bookId",
   component: BookWorkspacePage,
-});
-
-const inviteRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/invite/$invitationId",
-  component: InvitePage,
 });
 
 const guestRoute = createRoute({
@@ -91,16 +76,21 @@ const leaderboardRoute = createRoute({
   component: LeaderboardPage,
 });
 
+const reviewsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/tinjauan",
+  component: ReviewsPage,
+});
+
 export const routeTree = rootRoute.addChildren([
   loginRoute,
-  registerRoute,
   dashboardRoute,
   bookRoute,
-  inviteRoute,
   guestRoute,
   reportRoute,
   collectionRoute,
   leaderboardRoute,
   changelogRoute,
   settingsRoute,
+  reviewsRoute,
 ]);

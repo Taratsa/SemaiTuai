@@ -5,7 +5,6 @@ import {
   chapters,
   chapterYjs,
   db,
-  member,
   user,
 } from "@semai-tuai/db";
 import {
@@ -17,7 +16,7 @@ import {
   yDocToMarkdown,
 } from "@semai-tuai/editor-schema";
 import { chapterIdFromDocName } from "@semai-tuai/shared";
-import { canEditBook } from "@semai-tuai/shared/permissions";
+import { canEditBook, toRole } from "@semai-tuai/shared/permissions";
 import { and, desc, eq, isNull, or } from "drizzle-orm";
 import * as Y from "yjs";
 
@@ -28,7 +27,6 @@ export interface CollabContext {
   role: string;
   chapterId: string;
   bookId: string;
-  organizationId: string;
   readOnly: boolean;
 }
 
@@ -49,27 +47,22 @@ export async function authorizeChapter(
     .select({
       chapterId: chapters.id,
       bookId: chapters.bookId,
-      organizationId: books.organizationId,
-      role: member.role,
+      role: user.role,
     })
     .from(chapters)
     .innerJoin(books, eq(books.id, chapters.bookId))
-    .innerJoin(
-      member,
-      and(eq(member.organizationId, books.organizationId), eq(member.userId, tokenUserId)),
-    )
-    .innerJoin(user, eq(user.id, member.userId))
+    .innerJoin(user, eq(user.id, tokenUserId))
     .where(and(eq(chapters.id, chapterId), or(isNull(user.banned), eq(user.banned, false))))
     .limit(1);
 
   if (!row) throw new Error("Akses ditolak");
-  const readOnly = !canEditBook(row.role);
+  const role = toRole(row.role);
+  const readOnly = !canEditBook(role);
   return {
     userId: tokenUserId,
-    role: row.role,
+    role,
     chapterId: row.chapterId,
     bookId: row.bookId,
-    organizationId: row.organizationId,
     readOnly,
   };
 }

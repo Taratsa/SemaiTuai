@@ -101,7 +101,7 @@ function GuestEditor({ token, chapterId, member, start, draftKey, activePage, pa
       localStorage.setItem("semai-tuai.guestName", name);
       localStorage.removeItem(draftKey);
       setSentId(result.id);
-      toast.success("Dikirim untuk ditinjau. Buku baru berubah setelah admin menyetujuinya.");
+      toast.success("Dikirim untuk ditinjau. Buku baru berubah setelah editor menyetujuinya.");
     } catch (cause) {
       toast.error(readErrorMessage(cause));
     } finally {
@@ -119,7 +119,7 @@ function GuestEditor({ token, chapterId, member, start, draftKey, activePage, pa
       <NotesPanel editor={editor} />
       {status.data ? (
         <div role="status" className="border-t border-line bg-paper px-4 py-2 text-[0.8rem] text-ink">
-          {status.data.status === "pending" && "Menunggu admin meninjau perubahan Anda."}
+          {status.data.status === "pending" && "Menunggu editor meninjau perubahan Anda."}
           {status.data.status === "approved" && "Disetujui. Perubahan Anda kini ada di buku."}
           {status.data.status === "rejected" && `Ditolak. ${status.data.reviewNote}`}
         </div>
@@ -217,7 +217,7 @@ export function GuestPage() {
       <header className="flex items-center gap-3 border-b border-line bg-surface px-4 py-2">
         <BrandMark className="h-8 w-8" />
         <div className="min-w-0">
-          <div className="rule-label">Penyuntingan tamu · perlu persetujuan admin</div>
+          <div className="rule-label">Penyuntingan tamu · perlu persetujuan editor</div>
           <h1 className="truncate font-display text-[1.16rem] font-semibold text-ink">{book.data.title}</h1>
         </div>
         <PublicNav compact className="ml-auto" />

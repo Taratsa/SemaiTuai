@@ -43,12 +43,11 @@ async function latestBuildsByBook(bookIds: string[]): Promise<Map<string, BuildS
   return result;
 }
 
-export async function listBookSummaries(organizationId: string): Promise<BookSummary[]> {
+export async function listBookSummaries(): Promise<BookSummary[]> {
   const rows = await db
     .select({ book: books, sourceFile: sourceFiles })
     .from(books)
     .leftJoin(sourceFiles, eq(sourceFiles.bookId, books.id))
-    .where(eq(books.organizationId, organizationId))
     .orderBy(desc(books.updatedAt));
 
   if (rows.length === 0) return [];
@@ -66,7 +65,6 @@ export async function listBookSummaries(organizationId: string): Promise<BookSum
     const pageCount = sourceFile?.pageCount ?? 0;
     return {
       id: book.id,
-      organizationId: book.organizationId,
       title: book.title,
       subtitle: book.subtitle,
       author: book.author,
@@ -129,7 +127,6 @@ export async function getBookDetail(book: BookRow, role: string): Promise<BookDe
 
   return {
     id: book.id,
-    organizationId: book.organizationId,
     title: book.title,
     subtitle: book.subtitle,
     author: book.author,

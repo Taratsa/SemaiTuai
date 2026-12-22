@@ -14,7 +14,7 @@ const pipelineEvents = new QueueEvents(BUILD_QUEUE, { connection: new Redis(conf
 
 /** Queues an EPUB import and waits for it. Returns null if it is still running after `waitMs`. */
 export async function importEpub(
-  data: { uploadKey: string; organizationId: string; userId: string; filename: string; status: string },
+  data: { uploadKey: string; userId: string; filename: string; status: string },
   waitMs: number,
 ): Promise<{ bookId: string } | null> {
   await pipelineEvents.waitUntilReady();

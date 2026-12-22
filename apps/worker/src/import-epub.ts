@@ -13,7 +13,6 @@ import { runCommand, tailOutput } from "./tools";
 
 export interface ImportEpubJobData {
   uploadKey: string;
-  organizationId: string;
   userId: string;
   filename: string;
   /** "pending" when the importer's books need approval. */
@@ -59,7 +58,7 @@ function unpack(bytes: Uint8Array): Map<string, Uint8Array> {
 }
 
 export async function processImportEpub(job: Job<ImportEpubJobData>): Promise<{ bookId: string; chapters: number }> {
-  const { uploadKey, organizationId, userId, filename, status } = job.data;
+  const { uploadKey, userId, filename, status } = job.data;
   const bookId = crypto.randomUUID();
   const workDir = storage.absolutePath(storage.tempKey("import-epub"));
   try {
@@ -156,7 +155,6 @@ export async function processImportEpub(job: Job<ImportEpubJobData>): Promise<{ 
     await db.transaction(async (tx) => {
       await tx.insert(books).values({
         id: bookId,
-        organizationId,
         status,
         title: (textOf(metadata.title) || filename.replace(/\.epub$/i, "") || "Buku impor").slice(0, 200),
         author: asList(metadata.creator).map(textOf).filter(Boolean).join(", ").slice(0, 300),

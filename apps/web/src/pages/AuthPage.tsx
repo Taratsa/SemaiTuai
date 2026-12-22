@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { ArrowRight, Eye, EyeOff, LoaderCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Brand, BrandMark } from "../components/Brand";
@@ -31,21 +31,18 @@ function safeNext(value: unknown): string | undefined {
 const inputClass =
   "h-11 w-full rounded-lg border border-line-strong bg-surface px-3.5 text-sm text-ink placeholder:text-muted/65 transition-[border-color,box-shadow] focus:border-accent focus:ring-2 focus:ring-accent/15 focus:outline-none";
 
-export function AuthPage({ mode }: { mode: "login" | "register" }) {
+export function AuthPage() {
   const navigate = useNavigate();
   const search = useSearch({ strict: false }) as { next?: unknown };
   const next = safeNext(search.next);
   const { data: session, refetch } = authClient.useSession();
 
-  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const isLogin = mode === "login";
-  const invitationId = next?.startsWith("/invite/") ? next.slice("/invite/".length) : null;
   const [secondStep, setSecondStep] = useState(false);
   const [code, setCode] = useState("");
   const [useBackup, setUseBackup] = useState(false);
@@ -82,12 +79,10 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
     setError(null);
     setSubmitting(true);
     try {
-      const result = isLogin
-        ? await authClient.signIn.email({ email, password })
-        : await authClient.signUp.email({ name, email, password }, { headers: { "x-invitation-id": invitationId ?? "" } });
+      const result = await authClient.signIn.email({ email, password });
 
       if (result.error) {
-        setError(result.error.message ?? (isLogin ? "Gagal masuk." : "Tidak dapat membuat akun Anda."));
+        setError(result.error.message ?? "Gagal masuk.");
         return;
       }
       if (result.data && "twoFactorRedirect" in result.data) {
@@ -95,7 +90,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
         return;
       }
       await refetch();
-      toast.success(isLogin ? "Selamat datang kembali." : "Akun dibuat. Selamat datang di semai-tuai.");
+      toast.success("Selamat datang kembali.");
       void navigate({ to: next ?? "/" });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Terjadi kesalahan. Silakan coba lagi.");
@@ -136,7 +131,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
               semai-tuai
             </div>
             <div className="mt-1.5 font-mono text-[0.64rem] tracking-[0.18em] text-paper/45 uppercase">
-              Ruang kerja PDF → EPUB
+              PDF pindaian → EPUB
             </div>
           </div>
         </div>
@@ -152,7 +147,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
             <em className="text-[#e9b59c]">Buku</em> jadi keluar.
           </h1>
           <p className="mt-6 max-w-md text-[0.95rem] leading-relaxed text-paper/62">
-            Ruang kerja yang tenang dan fokus untuk mengubah tumpukan pindaian PDF menjadi EPUB yang rapi — bab demi
+            Tempat yang tenang dan fokus untuk mengubah tumpukan pindaian PDF menjadi EPUB yang rapi — bab demi
             bab, bersama-sama.
           </p>
         </div>
@@ -176,14 +171,12 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
         </div>
 
         <div className="mx-auto flex w-full max-w-[25rem] flex-1 flex-col justify-center py-12">
-          <div className="rule-label mb-3">{isLogin ? "Selamat datang kembali" : "Gabung ke ruang kerja"}</div>
+          <div className="rule-label mb-3">Selamat datang kembali</div>
           <h2 className="font-display text-[2.45rem] leading-[1.02] font-medium tracking-[-0.025em] text-ink">
-            {secondStep ? "Satu langkah lagi." : isLogin ? "Lanjutkan pekerjaan Anda." : "Terima undangan Anda."}
+            {secondStep ? "Satu langkah lagi." : "Lanjutkan pekerjaan Anda."}
           </h2>
           <p className="mt-3 text-[0.92rem] leading-relaxed text-ink-soft">
-            {isLogin
-              ? "Masuk ke ruang kerja Anda untuk terus menyunting, meninjau, dan membuat buku."
-              : "Buat akun dengan alamat email yang menerima undangan Anda."}
+            Masuk untuk terus menyunting, meninjau, dan membuat buku.
           </p>
 
           {secondStep ? (
@@ -198,30 +191,8 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
                 {useBackup ? "Gunakan aplikasi autentikator" : "Gunakan kode cadangan"}
               </Button>
             </form>
-          ) : !isLogin && !invitationId ? (
-            <p className="mt-8 rounded-lg border border-line bg-paper px-4 py-3 text-[0.86rem] leading-relaxed text-ink-soft">
-              Akun hanya dapat dibuat lewat undangan. Minta tautan undangan kepada pemilik atau admin ruang kerja, lalu buka tautan tersebut.
-            </p>
           ) : (
           <form onSubmit={onSubmit} className="mt-8 space-y-4" noValidate={false}>
-            {!isLogin ? (
-              <label className="block">
-                <span className="mb-1.5 block text-[0.78rem] font-medium tracking-wide text-ink-soft">Nama Anda</span>
-                <input
-                  className={inputClass}
-                  name="name"
-                  type="text"
-                  autoComplete="name"
-                  placeholder="Ayu Lestari"
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                  required
-                  minLength={2}
-                  maxLength={80}
-                />
-              </label>
-            ) : null}
-
             <label className="block">
               <span className="mb-1.5 block text-[0.78rem] font-medium tracking-wide text-ink-soft">Email</span>
               <input
@@ -243,8 +214,8 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
                   className={`${inputClass} pr-11`}
                   name="password"
                   type={showPassword ? "text" : "password"}
-                  autoComplete={isLogin ? "current-password" : "new-password"}
-                  placeholder={isLogin ? "Kata sandi Anda" : "Minimal 8 karakter"}
+                  autoComplete="current-password"
+                  placeholder="Kata sandi Anda"
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   required
@@ -273,25 +244,14 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
               ) : (
                 <ArrowRight className="h-4 w-4" />
               )}
-              {submitting ? (isLogin ? "Sedang masuk…" : "Membuat akun…") : isLogin ? "Masuk" : "Daftar"}
+              {submitting ? "Sedang masuk…" : "Masuk"}
             </Button>
           </form>
           )}
 
-          {isLogin && !invitationId ? (
-            <p className="mt-6 text-center text-[0.85rem] text-ink-soft">Ingin punya akun? Hubungi <a className="font-medium text-accent-dark underline" href="mailto:redaksi@taratsa.id">redaksi@taratsa.id</a>. Baru di sini? Akun hanya dapat dibuat lewat undangan.</p>
-          ) : (
           <p className="mt-6 text-center text-[0.85rem] text-ink-soft">
-            {isLogin ? "Diundang dan baru di semai-tuai?" : "Sudah punya akun?"}{" "}
-            <Link
-              to={isLogin ? "/register" : "/login"}
-              search={next ? { next } : {}}
-              className="font-medium text-accent-dark underline decoration-accent/40 underline-offset-4 transition-colors hover:decoration-accent"
-            >
-              {isLogin ? "Buat akun" : "Masuk saja di sini"}
-            </Link>
+            Ingin punya akun? Hubungi <a className="font-medium text-accent-dark underline" href="mailto:redaksi@taratsa.id">redaksi@taratsa.id</a>.
           </p>
-          )}
 
           <div className="mt-10 flex items-center gap-3 text-[0.72rem] text-muted">
             <span className="h-px flex-1 bg-line" />
