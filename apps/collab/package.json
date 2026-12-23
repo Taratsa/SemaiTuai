@@ -14,7 +14,7 @@
     "@semai-tuai/editor-schema": "workspace:*",
     "@semai-tuai/shared": "workspace:*",
     "crossws": "^0.4.17",
-    "drizzle-orm": "^0.45.4",
+    "drizzle-orm": "1.0.0-rc.6",
     "yjs": "^13.6.33",
     "zod": "^4.6.7"
   }

@@ -1,0 +1,344 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "df4b9dac-8b29-4783-b533-3fbcf6d3a953",
+  "prevIds": [
+    "7ad8ef02-f8d6-4629-8ff8-43315b5477b6"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "books",
+        "status"
+      ],
+      "writes": [
+        "s|col|public.books.status",
+        "n|col|public.books.status",
+        "e|col|public.books.status"
+      ],
+      "reads": [
+        "n|tbl|public.books",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "books",
+        "public_contrib"
+      ],
+      "writes": [
+        "s|col|public.books.public_contrib",
+        "n|col|public.books.public_contrib",
+        "e|col|public.books.public_contrib"
+      ],
+      "reads": [
+        "n|tbl|public.books",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "guest_submissions",
+        "book_id"
+      ],
+      "writes": [
+        "s|col|public.guest_submissions.book_id",
+        "n|col|public.guest_submissions.book_id",
+        "e|col|public.guest_submissions.book_id"
+      ],
+      "reads": [
+        "n|tbl|public.guest_submissions",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "guest_submissions",
+        "user_id"
+      ],
+      "writes": [
+        "s|col|public.guest_submissions.user_id",
+        "n|col|public.guest_submissions.user_id",
+        "e|col|public.guest_submissions.user_id"
+      ],
+      "reads": [
+        "n|tbl|public.guest_submissions",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "guest_submissions",
+        "new_title"
+      ],
+      "writes": [
+        "s|col|public.guest_submissions.new_title",
+        "n|col|public.guest_submissions.new_title",
+        "e|col|public.guest_submissions.new_title"
+      ],
+      "reads": [
+        "n|tbl|public.guest_submissions",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "guest_submissions",
+        "link_id"
+      ],
+      "writes": [
+        "s|colprop|public.guest_submissions.link_id.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.guest_submissions",
+        "n|sch|public",
+        "n|col|public.guest_submissions.link_id"
+      ],
+      "sqlHash": "8f72d7a60ee7b6d5"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "guest_submissions",
+        "chapter_id"
+      ],
+      "writes": [
+        "s|colprop|public.guest_submissions.chapter_id.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.guest_submissions",
+        "n|sch|public",
+        "n|col|public.guest_submissions.chapter_id"
+      ],
+      "sqlHash": "6c18971517478193"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "guest_submissions",
+        "base_revision_id"
+      ],
+      "writes": [
+        "s|colprop|public.guest_submissions.base_revision_id.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.guest_submissions",
+        "n|sch|public",
+        "n|col|public.guest_submissions.base_revision_id"
+      ],
+      "sqlHash": "2becf3a8bb9f8f3b"
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "guest_submissions"
+      ],
+      "writes": [
+        "s|fk|public.guest_submissions.guest_submissions_book_id_books_id_fk",
+        "n|fk|public.guest_submissions.guest_submissions_book_id_books_id_fk",
+        "e|fk|public.guest_submissions.guest_submissions_book_id_books_id_fk",
+        "n|con|public.guest_submissions.guest_submissions_book_id_books_id_fk"
+      ],
+      "reads": [
+        "n|tbl|public.guest_submissions",
+        "n|sch|public",
+        "n|tbl|public.books",
+        "n|sch|public",
+        "n|col|public.guest_submissions.book_id",
+        "n|col|public.books.id",
+        "e|uniqueness|public.books.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "guest_submissions"
+      ],
+      "writes": [
+        "s|fk|public.guest_submissions.guest_submissions_user_id_user_id_fk",
+        "n|fk|public.guest_submissions.guest_submissions_user_id_user_id_fk",
+        "e|fk|public.guest_submissions.guest_submissions_user_id_user_id_fk",
+        "n|con|public.guest_submissions.guest_submissions_user_id_user_id_fk"
+      ],
+      "reads": [
+        "n|tbl|public.guest_submissions",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.guest_submissions.user_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "books",
+        "name": "status",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'active'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "books",
+        "name": "public_contrib",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "guest_submissions",
+        "name": "book_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "guest_submissions",
+        "name": "user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "guest_submissions",
+        "name": "new_title",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "''",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "guest_submissions",
+        "name": "guest_submissions_book_id_books_id_fk",
+        "nameExplicit": false,
+        "columns": [
+          "book_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "books",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "guest_submissions",
+        "name": "guest_submissions_user_id_user_id_fk",
+        "nameExplicit": false,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"guest_submissions\",\"link_id\"]",
+      "set": {
+        "notNull": false
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"guest_submissions\",\"chapter_id\"]",
+      "set": {
+        "notNull": false
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"guest_submissions\",\"base_revision_id\"]",
+      "set": {
+        "notNull": false
+      }
+    }
+  ]
+}

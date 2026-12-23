@@ -14,7 +14,7 @@
     "@semai-tuai/shared": "workspace:*",
     "@semai-tuai/storage": "workspace:*",
     "bullmq": "^6.9.0",
-    "drizzle-orm": "^0.45.4",
+    "drizzle-orm": "1.0.0-rc.6",
     "hono": "^5.0.5",
     "ioredis": "^6.2.0",
     "node-diff3": "^4.0.0",

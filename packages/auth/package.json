@@ -13,6 +13,6 @@
     "@semai-tuai/db": "workspace:*",
     "@semai-tuai/shared": "workspace:*",
     "better-auth": "^1.7.31",
-    "drizzle-orm": "^0.45.4"
+    "drizzle-orm": "1.0.0-rc.6"
   }
 }

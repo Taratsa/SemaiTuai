@@ -1,0 +1,81 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "e94eea23-491b-4a02-b071-e87d43030f1a",
+  "prevIds": [
+    "33ae15bb-cc16-459a-8c78-a9c2384bcf12"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "chapter_revisions",
+        "chars_added"
+      ],
+      "writes": [
+        "s|col|public.chapter_revisions.chars_added",
+        "n|col|public.chapter_revisions.chars_added",
+        "e|col|public.chapter_revisions.chars_added"
+      ],
+      "reads": [
+        "n|tbl|public.chapter_revisions",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "chapter_revisions",
+        "chars_deleted"
+      ],
+      "writes": [
+        "s|col|public.chapter_revisions.chars_deleted",
+        "n|col|public.chapter_revisions.chars_deleted",
+        "e|col|public.chapter_revisions.chars_deleted"
+      ],
+      "reads": [
+        "n|tbl|public.chapter_revisions",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "chapter_revisions",
+        "name": "chars_added",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "chapter_revisions",
+        "name": "chars_deleted",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

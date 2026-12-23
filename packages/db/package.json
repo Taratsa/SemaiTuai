@@ -8,16 +8,16 @@
     "./schema": "./src/schema/index.ts"
   },
   "scripts": {
-    "db:generate": "bun --env-file=../../.env ./node_modules/drizzle-kit/bin.cjs generate",
+    "db:generate": "bun --env-file=../../.env ./node_modules/drizzle-kit/bin.js generate",
     "db:migrate": "bun --env-file=../../.env src/migrate.ts"
   },
   "dependencies": {
     "@semai-tuai/shared": "workspace:*",
-    "drizzle-orm": "^0.45.4",
+    "drizzle-orm": "1.0.0-rc.6",
     "pg": "^8.23.1"
   },
   "devDependencies": {
     "@types/pg": "^8.23.1",
-    "drizzle-kit": "^0.31.11"
+    "drizzle-kit": "1.0.0-rc.6"
   }
 }

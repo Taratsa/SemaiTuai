@@ -1,4 +1,4 @@
-import { drizzleAdapter } from "@better-auth/drizzle-adapter";
+import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
 import { i18n } from "@better-auth/i18n";
 import { db, schema } from "@semai-tuai/db";
 import { betterAuth } from "better-auth";

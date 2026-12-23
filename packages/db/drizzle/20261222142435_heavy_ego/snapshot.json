@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "d1bbbe3b-f6aa-444b-a38e-b116d3254589",
+  "prevIds": [
+    "df4b9dac-8b29-4783-b533-3fbcf6d3a953"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "builds",
+        "report"
+      ],
+      "writes": [
+        "s|col|public.builds.report",
+        "n|col|public.builds.report",
+        "e|col|public.builds.report"
+      ],
+      "reads": [
+        "n|tbl|public.builds",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "builds",
+        "name": "report",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

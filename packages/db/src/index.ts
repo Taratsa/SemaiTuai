@@ -1,5 +1,6 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
+import { relations } from "./relations";
 import * as schema from "./schema";
 
 const connectionString =
@@ -7,7 +8,7 @@ const connectionString =
 
 export const pool = new pg.Pool({ connectionString, max: 10 });
 
-export const db = drizzle(pool, { schema });
+export const db = drizzle({ client: pool, relations });
 
-export { schema };
+export { relations, schema };
 export * from "./schema";

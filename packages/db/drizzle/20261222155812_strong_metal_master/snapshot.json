@@ -1,0 +1,149 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "7d400701-8cdd-4954-90c0-f0ba2195b08e",
+  "prevIds": [
+    "6da07f30-7bc8-4429-b723-c197e84589f4"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "books",
+        "cover_key"
+      ],
+      "writes": [
+        "s|col|public.books.cover_key",
+        "n|col|public.books.cover_key",
+        "e|col|public.books.cover_key"
+      ],
+      "reads": [
+        "n|tbl|public.books",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "source_files",
+        "ocr_status"
+      ],
+      "writes": [
+        "s|col|public.source_files.ocr_status",
+        "n|col|public.source_files.ocr_status",
+        "e|col|public.source_files.ocr_status"
+      ],
+      "reads": [
+        "n|tbl|public.source_files",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "source_files",
+        "ocr_pages_done"
+      ],
+      "writes": [
+        "s|col|public.source_files.ocr_pages_done",
+        "n|col|public.source_files.ocr_pages_done",
+        "e|col|public.source_files.ocr_pages_done"
+      ],
+      "reads": [
+        "n|tbl|public.source_files",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "source_files",
+        "ocr_error"
+      ],
+      "writes": [
+        "s|col|public.source_files.ocr_error",
+        "n|col|public.source_files.ocr_error",
+        "e|col|public.source_files.ocr_error"
+      ],
+      "reads": [
+        "n|tbl|public.source_files",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "books",
+        "name": "cover_key",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "source_files",
+        "name": "ocr_status",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "source_files",
+        "name": "ocr_pages_done",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "source_files",
+        "name": "ocr_error",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

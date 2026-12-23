@@ -13,7 +13,7 @@
     "@semai-tuai/shared": "workspace:*",
     "@semai-tuai/storage": "workspace:*",
     "bullmq": "^6.9.0",
-    "drizzle-orm": "^0.45.4",
+    "drizzle-orm": "1.0.0-rc.6",
     "epubcheck-standalone": "^5.4.0-build3",
     "fast-xml-parser": "^5.12.1",
     "fflate": "^0.8.4",
