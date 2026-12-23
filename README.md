@@ -8,7 +8,7 @@ Browser (React + Tiptap + Yjs)
    ├── /api/*    → Hono + Better Auth      (apps/api)
    └── /collab   → Hocuspocus 4 on Bun      (apps/collab)
                          │
-          PostgreSQL ◄───┴───► Redis + BullMQ ──► worker (apps/worker)
+       PostgreSQL 19 ◄───┴───► Redis 8 + BullMQ ──► worker (apps/worker)
           local disk (STORAGE_DIR): PDFs, page images, figures, EPUBs
 ```
 
@@ -26,10 +26,11 @@ Markdown is canonical. Yjs is only the live-editing state.
 
 ## Stack
 
-Bun 1.5 · TypeScript 7 · React 19 + Vite · Tailwind 4 · TanStack Router/Query · Tiptap 3 (Markdown,
-Collaboration) · Hocuspocus 4 · Better Auth (admin and two-factor plugins) · Hono · Drizzle + PostgreSQL ·
-BullMQ (ioredis adapter) · poppler/qpdf · Pandoc · EPUBCheck (`epubcheck-standalone`, the official W3C
-validator compiled to JavaScript — no Java anywhere).
+Bun 1.5 · TypeScript 7 · React 19 (React Compiler) + Vite · Tailwind 4 · TanStack Router/Query · Tiptap 3
+(Markdown, Collaboration) · Hocuspocus 4 · Better Auth (admin and two-factor plugins) · Hono 5 ·
+Drizzle ORM 1.0 (release candidate) on Bun SQL + PostgreSQL 19 · Redis 8 + BullMQ (ioredis adapter) ·
+poppler/qpdf · Pandoc · EPUBCheck (`epubcheck-standalone`, the official W3C validator compiled to
+JavaScript — no Java anywhere). The backend ships as `bun compile` native binaries.
 
 No object storage: files live on a local volume (`STORAGE_DIR`) and are streamed through the API with
 authorization checks.
@@ -39,6 +40,13 @@ authorization checks.
 Guests need no account or link: on `/koleksi` they open any book marked **open for contributions**, edit a
 private copy of a chapter (or propose a new one), and submit it under their name. An editor approves it
 on **Tinjauan** (`/tinjauan`) or in the book's **Tamu** dialog; approval merges it onto the current text.
+
+## Spelling
+
+**Ejaan** in the editor toolbar checks English or Indonesian, following the book's language. Click an
+underlined word to fix it. Capitalised names inside a sentence and all-caps acronyms are not flagged.
+Signed-in accounts can add a word to the dictionary, which is shared by every book in that language; guests
+use it but cannot change it.
 
 ## Importing an EPUB
 
@@ -120,6 +128,9 @@ the LAN. Sign-in is accepted from both; add a MagicDNS name through `EXTRA_ORIGI
 servers follow the same rule: web on `127.0.0.1:5273` and `TAILSCALE_IP:5273` (set `TRUSTED_ORIGINS` to
 match), API and collab on loopback only. Back up the Postgres volume and the `semai-tuai_media` volume.
 
+The Postgres volume is mounted at `/var/lib/postgresql` (the layout of PostgreSQL 18+ images). A new major
+version does not read an older volume: `pg_dump` first, start the new version on an empty volume, restore.
+
 ## Remote OCR and covers
 
 Set `TURBOOCR_URL` and/or `PADDLEOCR_URL` (PaddleOCR serving with `/layout-parsing`) in `.env`, plus the matching
@@ -135,9 +146,9 @@ Set `CLOUDFLARE_TUNNEL_TOKEN` and `COMPOSE_PROFILES=tunnel` in `.env`, then `doc
 1. In Cloudflare Zero Trust, add a public hostname to the tunnel with service `http://web:80`.
 2. Add `EXTRA_ORIGINS=https://<that-hostname>` to `.env` and run `docker compose up -d`, or sign-in is rejected.
 
-Anyone on the internet can then reach the sign-up page. Cloudflare also limits request bodies (100 MB on the
-Free plan), so upload larger PDFs over Tailscale or localhost. To unpublish, remove `COMPOSE_PROFILES` and run
-`docker compose rm -sf tunnel`.
+Anyone on the internet can then reach the sign-in page and the public pages. Cloudflare also limits request
+bodies (100 MB on the Free plan), so upload larger PDFs over Tailscale or localhost. To unpublish, remove
+`COMPOSE_PROFILES` and run `docker compose rm -sf tunnel`.
 
 ## Debugging and profiling
 

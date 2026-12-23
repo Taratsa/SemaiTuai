@@ -12,8 +12,8 @@ The core model is deliberate: **Yjs is live collaboration state; materialized Ma
 flowchart LR
   Web["apps/web (React SPA)"] -->|/api| API["apps/api (Hono + Better Auth)"]
   Web <-->|/collab WS| Collab["apps/collab (Hocuspocus)"]
-  API --> DB[("Postgres / Drizzle")]
-  API --> Redis[("Redis / BullMQ")]
+  API --> DB[("Postgres 19 / Drizzle on Bun SQL")]
+  API --> Redis[("Redis 8 / BullMQ")]
   API --> Storage[("Local STORAGE_DIR")]
   Redis --> Worker["apps/worker"]
   Collab --> DB
@@ -38,10 +38,10 @@ flowchart LR
 | `apps/worker/` | BullMQ jobs for `render-pdf`, `ocr`, `import-epub`, `build-epub`; subprocess runner, Lua filters, EPUBCheck wrapper. |
 | `packages/editor-schema/` | Shared Tiptap extensions, Markdown/Tiptap JSON/Y.Doc codec, untrusted-content checks, character-change counting. |
 | `packages/shared/` | Zod request schemas, response contracts, queue names, permissions, page-map and cover utilities. |
-| `packages/db/` | Drizzle client and schema (`src/schema/`), migration runner, checked-in SQL migrations (`drizzle/`). |
+| `packages/db/` | Drizzle client (Bun SQL), schema (`src/schema/`), relations (`src/relations.ts`), migration runner, checked-in SQL migrations (`drizzle/<timestamp>_<name>/`). |
 | `packages/auth/` | Better Auth configuration and hooks, collab HMAC tokens, Indonesian auth messages, superadmin CLI. |
 | `packages/storage/` | Local filesystem storage abstraction under `STORAGE_DIR`, path confinement, atomic writes. |
-| `scripts/` | Workspace development launcher (`dev.ts`). |
+| `scripts/` | Workspace development launcher (`dev.ts`) and Playwright + axe accessibility audit (`a11y.ts`). |
 
 ## Development Commands
 
@@ -65,6 +65,9 @@ bun run dev            # API :3401, collab :3402, web :5273, worker
 | Run all tests | `bun test` (or `bun run test`) |
 | Run one test file / filter | `bun test path/to/file.test.ts` / `bun test -t "pattern"` |
 | Build web app | `bun run build:web` |
+|Accessibility audit (needs a running web app)|`bun run a11y`|
+|Verbose backend logs|`LOG_LEVEL=debug` in `.env`|
+|CPU-profile the Compose backend|see the header of `docker-compose.profile.yml`|
 | Generate/apply DB migrations | `bun run db:generate` / `bun run db:migrate` |
 | Build and start production stack | `docker compose up -d --build` |
 | Apply production migrations | `docker compose exec api migrate` |
@@ -85,6 +88,8 @@ bun run dev            # API :3401, collab :3402, web :5273, worker
   - Use `HttpError`/`readJson` and authorization helpers such as `requireUser` and `requireBookAccess`. Enforce roles and book/asset ownership on the server; UI redirects are not security boundaries.
   - User-facing API and UI copy is Indonesian; keep it consistent. API errors return `{ error }`; unexpected errors log and return a generic HTTP 500.
   - Use Drizzle with snake_case physical names mapped to camelCase TS fields, UUID primary keys (`defaultRandom()`/`crypto.randomUUID()`), `timestamptz`, and typed JSONB.
+  - The database driver is Bun SQL (`drizzle-orm/bun-sql`); there is no `pg`. `db.execute` returns the rows array itself, and the Postgres error code is in `error.cause.errno`. Scripts that exit must `await client.close()`.
+  - Drizzle ORM is `1.0.0-rc.6`: relations use `defineRelations` in `packages/db/src/relations.ts`, `db.query` filters are objects, and Better Auth imports `@better-auth/drizzle-adapter/relations-v2`.
   - Use `db.transaction` for multi-step writes and conditional updates/row locks for claims. Schema changes under `packages/db/src/schema/` follow: `bun run db:generate` → review SQL in `packages/db/drizzle/` → `bun run db:migrate`. Startup never auto-migrates.
 - **Frontend state and UI:**
   - React 19 with TanStack Router and TanStack Query; no Redux or Zustand. Query owns server data, local state owns UI state; invalidate query keys after mutations and poll only while work is active. Live manuscript content is held in Yjs/Hocuspocus, not the Query cache.
@@ -129,6 +134,7 @@ bun run dev            # API :3401, collab :3402, web :5273, worker
 - **Bun 1.5.0** is the required runtime and package manager, pinned in `packageManager` and the Docker base image. Use `bun`/`bunx`, not npm or pnpm, and keep `bun.lock` authoritative. TypeScript is 7.1.2 (`^7.1.2`, strict) with ESNext modules, Bundler resolution, and Bun types.
 - **Workspace wiring:** `apps/*` and `packages/*` are Bun workspaces; shared packages export `./src/*.ts` directly. Adding a workspace package requires adding its `package.json` to the Dockerfile `manifests` stage.
 - **Bun-native runtime constraints:** API and collab use `Bun.serve`; collab uses Hocuspocus with the crossws Bun adapter, pong keepalive, `maxPayloadLength`, and graceful `destroy()` shutdown. Use `Bun.file` and `HTMLRewriter` where existing code does. BullMQ must use `ioredis`, not Bun's native Redis adapter.
+- **React Compiler:** enabled in `apps/web/vite.config.ts` through `@rolldown/plugin-babel` with `reactCompilerPreset()`. Keep components and hooks compliant with the Rules of React; do not add manual memoization without a measured need.
 - **AOT production build:** Docker compiles API, collab, worker, `migrate`, and `create-admin` with `bun compile` into native binaries. Sharp's native addon and libvips libraries are explicitly packaged. The worker needs its Lua filter files on disk via `FILTER_DIR`; do not assume they are embedded in the binary.
 - **External tools and validation:** Never introduce Java. EPUBCheck uses the JS package `epubcheck-standalone` and is warmed at worker startup. Local worker execution/host testing needs `pandoc`, `pdftoppm`, `pdfinfo`, `pdftotext`, and `qpdf`; production installs them plus Liberation fonts under Debian.
 - **Storage and networking:** Use local filesystem storage under `STORAGE_DIR`; no object storage/S3 is part of the stack. API/worker share the media volume in Compose. Caddy serves the SPA and proxies `/api/*` and `/collab*` on one origin; dev Vite proxies to `127.0.0.1:3401` and `127.0.0.1:3402`. Do not introduce CORS/split origins.
@@ -138,7 +144,7 @@ bun run dev            # API :3401, collab :3402, web :5273, worker
 ## Testing & QA
 
 - **Runner:** Bun's built-in `bun:test`, with tests co-located beside implementation (`<source>.test.ts`). Commands: `bun test`, `bun test <file>`, `bun test -t "<name>"`, `bun run typecheck`, and `bun run build:web`. `bun test --coverage` exists in Bun, but there is no coverage script, threshold, reporter config, or CI gate; there is also no linter, formatter, or CI workflow in the repository.
-- **Existing suite:** Small and pure/self-contained: shared codec round-trips for Markdown → Tiptap JSON → Y.Doc → Markdown, footnote/untrusted-content checks (`packages/editor-schema/src/index.test.ts`, `notes.test.ts`), character-change counting (`char-changes.test.ts`), OCR Markdown normalization/chapter splitting (`apps/worker/src/ocr-markdown.test.ts`), and page-map matching (`apps/api/src/page-map.test.ts`). It does not require Postgres, Redis, browsers, or native worker tools.
-- **Not covered automatically:** API routes/auth/roles, guest submission/approval flows, collab authorization/persistence/reconnects, storage, worker pipelines, EPUB build/EPUBCheck fixtures, and all browser UI flows. EPUBCheck validation is a runtime product gate, not an automated test suite. No Playwright/Cypress/Testing Library harness exists.
+- **Existing suite:** Small and pure/self-contained: shared codec round-trips for Markdown → Tiptap JSON → Y.Doc → Markdown, footnote/untrusted-content checks (`packages/editor-schema/src/index.test.ts`, `notes.test.ts`), character-change counting (`char-changes.test.ts`), spellcheck name rules (`apps/web/src/lib/spellcheck.test.ts`), OCR Markdown normalization/chapter splitting (`apps/worker/src/ocr-markdown.test.ts`), and page-map matching (`apps/api/src/page-map.test.ts`). It does not require Postgres, Redis, browsers, or native worker tools.
+- **Not covered automatically:** API routes/auth/roles, guest submission/approval flows, collab authorization/persistence/reconnects, storage, worker pipelines, EPUB build/EPUBCheck fixtures, and all browser UI flows. EPUBCheck validation is a runtime product gate, not an automated test suite. The only browser harness is `bun run a11y` (Playwright + axe-core, accessibility checks only); there are no Cypress or Testing Library tests.
 - **Test style for extensions:** Import `test`, `expect`, and optionally `describe` from `bun:test`; keep fixtures inline, deterministic, and isolated with fixed UUIDs. Prefer testing exported pure helpers (`buildPageMap`, OCR cleanup/splitting, `countCharChanges`). Reuse the codec helpers and destroy temporary Y.Docs. Test untrusted content with `checkUntrustedContent(...)` and separately assert asset ownership where relevant.
 - **Full-stack/manual checks:** Start Postgres and Redis with `bun run infra:up`; for worker flows install the host tools or run the worker image, and configure OCR endpoints if exercising OCR. Current documented checks are `bun run typecheck` and `bun test`; also run `bun run build:web` when touching web code.
