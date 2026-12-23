@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { debug } from "@semai-tuai/shared/log";
 
 export interface CommandResult {
   code: number;
@@ -14,6 +15,7 @@ export function runCommand(
   options: { cwd?: string; timeoutMs?: number; env?: NodeJS.ProcessEnv } = {},
 ): Promise<CommandResult> {
   const timeoutMs = options.timeoutMs ?? 180_000;
+  const started = performance.now();
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, {
       cwd: options.cwd,
@@ -52,6 +54,7 @@ export function runCommand(
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      debug(`[worker] ${command} ${args.join(" ")} → ${code} ${Math.round(performance.now() - started)}ms`);
       resolve({ code: code ?? 1, stdout, stderr });
     });
   });

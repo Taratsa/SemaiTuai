@@ -3,6 +3,7 @@ import { Hocuspocus, type Document } from "@hocuspocus/server";
 import { verifyCollabToken } from "@semai-tuai/auth/tokens";
 import { jsonToMarkdown, markdownToJson, replaceYDocMarkdown, yDocToMarkdown } from "@semai-tuai/editor-schema";
 import { chapterIdFromDocName, docNameForChapter, SAVE_REQUEST, type SaveMessage } from "@semai-tuai/shared";
+import { debug } from "@semai-tuai/shared/log";
 import type { Peer } from "crossws";
 import crossws from "crossws/adapters/bun";
 import * as Y from "yjs";
@@ -19,7 +20,9 @@ async function store(document: Document, userId: string | null, submissionId: st
   const snapshot = Buffer.from(Y.encodeSnapshot(Y.snapshot(document))).toString("base64");
   const announce = (message: SaveMessage) => document.broadcastStateless(JSON.stringify(message));
   try {
+    const started = performance.now();
     const materialized = await persistDocument(document.name, document, userId, submissionId);
+    debug(`[collab] store ${document.name} materialized=${materialized} ${Math.round(performance.now() - started)}ms`);
     announce(materialized ? { type: "saved", snapshot, at: new Date().toISOString() } : { type: "save-failed" });
   } catch (error) {
     announce({ type: "save-failed" });
@@ -66,6 +69,7 @@ const hocuspocus = new Hocuspocus<CollabContext>({
     if (isPresenceDocument(documentName)) return document;
     await loadDocument(documentName, document);
     activeDocs.set(documentName, document);
+    debug(`[collab] load ${documentName}`);
     return document;
   },
 
@@ -84,6 +88,7 @@ const hocuspocus = new Hocuspocus<CollabContext>({
 
   async afterUnloadDocument({ documentName }) {
     activeDocs.delete(documentName);
+    debug(`[collab] unload ${documentName}`);
   },
 });
 

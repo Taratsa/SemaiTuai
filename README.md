@@ -139,6 +139,13 @@ Anyone on the internet can then reach the sign-up page. Cloudflare also limits r
 Free plan), so upload larger PDFs over Tailscale or localhost. To unpublish, remove `COMPOSE_PROFILES` and run
 `docker compose rm -sf tunnel`.
 
+## Debugging and profiling
+
+Set `LOG_LEVEL=debug` in `.env` and run `docker compose up -d` to log every API request, collab document event
+and worker command (`docker compose logs -f api collab worker`).
+
+To record CPU profiles, see the steps at the top of `docker-compose.profile.yml`.
+
 ## Checks
 
 ```bash

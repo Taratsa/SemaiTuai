@@ -1,6 +1,8 @@
 import { handleAuthRequest } from "@semai-tuai/auth";
 import { APP_NAME } from "@semai-tuai/shared";
+import { debugEnabled } from "@semai-tuai/shared/log";
 import { Hono } from "hono";
+import { logger } from "hono/logger";
 import { config } from "./config";
 import { HttpError } from "./http";
 import { assetRoutes } from "./routes/assets";
@@ -19,6 +21,7 @@ import { sourceRoutes } from "./routes/sources";
 
 export const app = new Hono();
 
+if (debugEnabled) app.use(logger());
 app.all("/api/auth/*", (c) => handleAuthRequest(c.req.raw));
 app.route("/api", sessionRoutes);
 app.route("/api", bookRoutes);
@@ -49,6 +52,10 @@ const server = {
   idleTimeout: 60,
   maxRequestBodySize: config.maxUploadBytes + 2 * 1024 * 1024,
 };
+
+// As PID 1 in a container, an unhandled signal is ignored until Docker kills the process,
+// which also loses the CPU profile.
+process.on("SIGTERM", () => process.exit(0));
 
 console.log(`[api] ${APP_NAME} API listening on http://localhost:${config.apiPort}`);
 

@@ -1,0 +1,23 @@
+# CPU profiling for the backend, off unless this file is added:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.profile.yml up -d api collab worker
+#   # ...exercise the slow path, then stop: profiles are written when a process exits
+#   docker compose stop api collab worker
+#   ls .data/profiles/*/        # .md summary to read, .cpuprofile for Chrome DevTools
+#   docker compose up -d        # back to normal
+services:
+  api:
+    environment:
+      BUN_OPTIONS: --cpu-prof --cpu-prof-md --cpu-prof-dir=/profiles
+    volumes:
+      - ./.data/profiles/api:/profiles
+  collab:
+    environment:
+      BUN_OPTIONS: --cpu-prof --cpu-prof-md --cpu-prof-dir=/profiles
+    volumes:
+      - ./.data/profiles/collab:/profiles
+  worker:
+    environment:
+      BUN_OPTIONS: --cpu-prof --cpu-prof-md --cpu-prof-dir=/profiles
+    volumes:
+      - ./.data/profiles/worker:/profiles
