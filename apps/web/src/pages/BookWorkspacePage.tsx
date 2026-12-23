@@ -34,6 +34,7 @@ import { toast } from "sonner";
 import { PublicNav } from "../components/PublicNav";
 import { BrandMark } from "../components/Brand";
 import { Button } from "../components/Button";
+import { BookDetailsDialog } from "../components/BookDetailsDialog";
 import { BuildsDialog } from "../components/BuildsDialog";
 import { EditorPane } from "../components/EditorPane";
 import { GuestsDialog, submissionsQuery } from "../components/GuestsDialog";
@@ -41,7 +42,6 @@ import { Modal } from "../components/Modal";
 import { ScanPane } from "../components/ScanPane";
 import { SkipLink } from "../components/SkipLink";
 import { useMediaQuery } from "../hooks/useMediaQuery";
-import { TitleDialog } from "../components/TitleDialog";
 import { HistoryDialog } from "../components/HistoryDialog";
 import { OcrDialog } from "../components/OcrDialog";
 import { usePageFollow } from "../lib/follow-page";
@@ -190,7 +190,7 @@ export function BookWorkspacePage() {
   const [guestsOpen, setGuestsOpen] = useState(false);
   const [ocrOpen, setOcrOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [titleOpen, setTitleOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [figureSlot, setFigureSlot] = useState<HTMLDivElement | null>(null);
   const [addChapterOpen, setAddChapterOpen] = useState(false);
 
@@ -399,8 +399,9 @@ export function BookWorkspacePage() {
         </select>
       </label>
       {activeChapter ? (
-        <Button variant="ghost" size="icon" aria-label="Riwayat bab" title="Riwayat dan perbedaan bab ini" onClick={() => setHistoryOpen(true)} className="shrink-0">
+        <Button variant="ghost" size="sm" title="Riwayat, perbedaan, dan pemulihan versi bab ini" onClick={() => setHistoryOpen(true)} className="shrink-0">
           <History className="h-4 w-4" />
+          <span className="sr-only md:not-sr-only">Riwayat</span>
         </Button>
       ) : null}
       {canEdit ? (
@@ -479,15 +480,15 @@ export function BookWorkspacePage() {
           {canEdit ? (
             <button
               type="button"
-              onClick={() => setTitleOpen(true)}
-              aria-label="Ubah judul buku"
-              title="Ubah judul buku"
+              onClick={() => setDetailsOpen(true)}
+              aria-label="Ubah detail buku"
+              title="Ubah detail buku"
               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-soft transition-colors hover:bg-paper hover:text-ink"
             >
               <PenLine className="h-4 w-4" />
             </button>
           ) : null}
-          {titleOpen ? <TitleDialog book={book} onClose={() => setTitleOpen(false)} /> : null}
+          {detailsOpen ? <BookDetailsDialog book={book} onClose={() => setDetailsOpen(false)} /> : null}
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">

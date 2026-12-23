@@ -75,7 +75,6 @@ function CollabEditor({
   slots,
   canAddImages,
   user,
-  activePage,
   pageCount,
   follow,
   chapterId,
@@ -95,7 +94,6 @@ function CollabEditor({
   slots: PaneSlots | null;
   canAddImages: boolean;
   user: { id: string; name: string };
-  activePage: number;
   pageCount: number;
   follow: PageFollow;
   chapterId: string;
@@ -210,7 +208,7 @@ function CollabEditor({
           {createPortal(
             <>
               <EditorToolbar editor={editor} language={language} />
-              <PageBar editor={editor} chapterId={chapterId} activePage={activePage} pageCount={pageCount} follow={follow} />
+              <PageBar editor={editor} chapterId={chapterId} pageCount={pageCount} follow={follow} />
             </>,
             slots.toolbar,
           )}
@@ -516,7 +514,6 @@ function ChapterSection({
           slots={slots}
           canAddImages={canAddImages}
           user={user}
-          activePage={activePage}
           pageCount={pageCount}
           follow={follow}
           chapterId={chapter.id}

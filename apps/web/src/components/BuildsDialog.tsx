@@ -2,12 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { BookDetail, BuildSummary } from "@semai-tuai/shared";
-import {
-  buildDownloadUrl,
-  formatBytes,
-  formatDateTime,
-  LANGUAGE_SUGGESTIONS,
-} from "@semai-tuai/shared";
+import { buildDownloadUrl, formatBytes, formatDateTime } from "@semai-tuai/shared";
 import { canEditBook } from "@semai-tuai/shared/permissions";
 import {
   BookOpenCheck,
@@ -22,34 +17,10 @@ import { toast } from "sonner";
 import { apiFetch } from "../lib/api";
 import { useBuilds } from "../lib/queries";
 import { readErrorMessage } from "../lib/utils";
+import { BookDetailFields, formFromBook, isBookFormDirty, updateBookDetails } from "./BookDetailsDialog";
 import { Button } from "./Button";
 import { CoverSection } from "./CoverSection";
 import { Modal } from "./Modal";
-
-const FIELD =
-  "h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/15 focus:outline-none";
-
-interface MetadataForm {
-  title: string;
-  subtitle: string;
-  author: string;
-  language: string;
-  publisher: string;
-  rights: string;
-  description: string;
-}
-
-function formFromBook(book: BookDetail): MetadataForm {
-  return {
-    title: book.title,
-    subtitle: book.subtitle,
-    author: book.author,
-    language: book.language,
-    publisher: book.publisher,
-    rights: book.rights,
-    description: book.description,
-  };
-}
 
 function BuildRow({ build }: { build: BuildSummary }) {
   const running = build.status === "queued" || build.status === "running";
@@ -139,7 +110,7 @@ export function BuildsDialog({
 }) {
   const queryClient = useQueryClient();
   const canEdit = canEditBook(book.role);
-  const [form, setForm] = useState<MetadataForm>(() => formFromBook(book));
+  const [form, setForm] = useState(() => formFromBook(book));
   const [saving, setSaving] = useState(false);
   const [building, setBuilding] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -165,28 +136,13 @@ export function BuildsDialog({
     wasActiveRef.current = buildsActive;
   }, [buildsActive, open, queryClient, book.id]);
 
-  const isDirty =
-    form.title !== book.title ||
-    form.subtitle !== book.subtitle ||
-    form.author !== book.author ||
-    form.language !== book.language ||
-    form.publisher !== book.publisher ||
-    form.rights !== book.rights ||
-    form.description !== book.description;
-
-  const languageOptions = LANGUAGE_SUGGESTIONS.some((item) => item.code === form.language)
-    ? LANGUAGE_SUGGESTIONS
-    : [{ code: form.language, label: form.language }, ...LANGUAGE_SUGGESTIONS];
+  const isDirty = isBookFormDirty(form, book);
 
   async function saveMetadata(showToast = true): Promise<void> {
     setSaving(true);
     setError(null);
     try {
-      await apiFetch(`/api/books/${book.id}`, { method: "PATCH", json: form });
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["book", book.id] }),
-        queryClient.invalidateQueries({ queryKey: ["books"] }),
-      ]);
+      await updateBookDetails(queryClient, book.id, form);
       if (showToast) toast.success("Detail buku disimpan.");
     } catch (cause) {
       setError(readErrorMessage(cause));
@@ -259,89 +215,7 @@ export function BuildsDialog({
           </div>
 
           <form onSubmit={onSave} className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <label className="block sm:col-span-2">
-                <span className="mb-1.5 block text-[0.78rem] font-medium text-ink-soft">Judul</span>
-                <input
-                  className={FIELD}
-                  value={form.title}
-                  onChange={(event) => setForm({ ...form, title: event.target.value })}
-                  disabled={!canEdit}
-                  required
-                  maxLength={200}
-                />
-              </label>
-              <label className="block sm:col-span-2">
-                <span className="mb-1.5 block text-[0.78rem] font-medium text-ink-soft">Subjudul</span>
-                <input
-                  className={FIELD}
-                  value={form.subtitle}
-                  onChange={(event) => setForm({ ...form, subtitle: event.target.value })}
-                  disabled={!canEdit}
-                  maxLength={300}
-                  placeholder="Opsional"
-                />
-              </label>
-              <label className="block">
-                <span className="mb-1.5 block text-[0.78rem] font-medium text-ink-soft">Penulis</span>
-                <input
-                  className={FIELD}
-                  value={form.author}
-                  onChange={(event) => setForm({ ...form, author: event.target.value })}
-                  disabled={!canEdit}
-                  maxLength={300}
-                  placeholder="Nama penulis"
-                />
-              </label>
-              <label className="block">
-                <span className="mb-1.5 block text-[0.78rem] font-medium text-ink-soft">Bahasa</span>
-                <select
-                  className={FIELD}
-                  value={form.language}
-                  onChange={(event) => setForm({ ...form, language: event.target.value })}
-                  disabled={!canEdit}
-                >
-                  {languageOptions.map((item) => (
-                    <option key={item.code} value={item.code}>
-                      {item.label} ({item.code})
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="block">
-                <span className="mb-1.5 block text-[0.78rem] font-medium text-ink-soft">Penerbit</span>
-                <input
-                  className={FIELD}
-                  value={form.publisher}
-                  onChange={(event) => setForm({ ...form, publisher: event.target.value })}
-                  disabled={!canEdit}
-                  maxLength={200}
-                  placeholder="Opsional"
-                />
-              </label>
-              <label className="block">
-                <span className="mb-1.5 block text-[0.78rem] font-medium text-ink-soft">Hak cipta</span>
-                <input
-                  className={FIELD}
-                  value={form.rights}
-                  onChange={(event) => setForm({ ...form, rights: event.target.value })}
-                  disabled={!canEdit}
-                  maxLength={300}
-                  placeholder="© 2026 …"
-                />
-              </label>
-              <label className="block sm:col-span-2">
-                <span className="mb-1.5 block text-[0.78rem] font-medium text-ink-soft">Deskripsi</span>
-                <textarea
-                  className="min-h-20 w-full resize-y rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/15 focus:outline-none"
-                  value={form.description}
-                  onChange={(event) => setForm({ ...form, description: event.target.value })}
-                  disabled={!canEdit}
-                  maxLength={4000}
-                  placeholder="Deskripsi singkat buku (opsional)."
-                />
-              </label>
-            </div>
+            <BookDetailFields form={form} onChange={setForm} disabled={!canEdit} />
             {canEdit ? (
               <div className="flex justify-end">
                 <Button type="submit" variant="outline" disabled={busy || !isDirty}>

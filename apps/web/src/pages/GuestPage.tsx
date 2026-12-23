@@ -183,7 +183,7 @@ function GuestEditor({ token, chapterId, member, start, draftKey, activePage, on
         </div>
       ) : null}
       <EditorToolbar editor={editor} language={language} />
-      <PageBar editor={editor} chapterId={chapterId} activePage={activePage} pageCount={pageCount} follow={follow} />
+      <PageBar editor={editor} chapterId={chapterId} pageCount={pageCount} follow={follow} />
       <div className="tb-editor-scroll">
         <EditorContent editor={editor} />
       </div>

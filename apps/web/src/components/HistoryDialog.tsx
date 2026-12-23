@@ -81,11 +81,14 @@ export function HistoryDialog({ open, onClose, bookId, chapterId, title, canRest
           <Link to="/riwayat" search={{ buku: bookId }} className="inline-block text-[0.78rem] font-medium text-accent-dark underline">
             Riwayat seluruh buku
           </Link>
-          {canRestore && old ? (
-            <Button size="sm" disabled={restoring} onClick={() => void restore(old)}>
-              {restoring ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5" />}
-              Pulihkan versi ini
-            </Button>
+          {canRestore && revisions.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {old ? null : <span className="text-[0.76rem] text-muted">Pilih versi yang lebih lama untuk memulihkannya.</span>}
+              <Button size="sm" disabled={restoring || !old} onClick={() => old && void restore(old)}>
+                {restoring ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5" />}
+                Pulihkan versi ini
+              </Button>
+            </div>
           ) : null}
         </div>
       </div>

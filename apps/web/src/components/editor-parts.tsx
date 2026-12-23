@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { assetIdFromSrc } from "@semai-tuai/shared";
 import Image from "@tiptap/extension-image";
 import { NodeViewWrapper, ReactNodeViewRenderer, useEditorState, type Editor, type NodeViewProps } from "@tiptap/react";
-import { Asterisk, Bold, BookmarkPlus, ChevronLeft, ChevronRight, CircleHelp, Code2, Italic, Link2, List, ListOrdered, Minus, Quote, Redo2, Undo2, X } from "lucide-react";
+import { Asterisk, Bold, ChevronLeft, ChevronRight, CircleHelp, Code2, Italic, Link2, List, ListOrdered, Minus, Quote, Redo2, Undo2, X } from "lucide-react";
 import { useTextPage, type PageFollow } from "../lib/follow-page";
 import { cn } from "../lib/utils";
 import { SpellcheckControl } from "./SpellcheckControl";
@@ -195,18 +195,15 @@ export function EditorToolbar({ editor, language }: { editor: Editor; language?:
 /**
  * The text's own page position, independent of the scan page on the left.
  */
-export function PageBar({ editor, chapterId, activePage, pageCount, follow }: {
+export function PageBar({ editor, chapterId, pageCount, follow }: {
   editor: Editor;
   chapterId: string;
-  /** The page the scan pane is showing. */
-  activePage: number;
   pageCount: number;
   follow: PageFollow;
 }) {
   const found = useTextPage(editor, chapterId, follow.map);
   if (pageCount === 0) return null;
   const arrow = "flex h-8 w-8 items-center justify-center rounded-md border border-line bg-surface text-ink hover:bg-paper disabled:pointer-events-none disabled:opacity-35";
-  const pill = "inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-[0.74rem] font-medium";
   return (
     <div className="flex flex-wrap items-center gap-2 border-b border-line bg-paper/70 px-3 py-1.5">
       <span className="text-[0.72rem] font-semibold tracking-wide text-muted uppercase">Teks</span>
@@ -228,16 +225,6 @@ export function PageBar({ editor, chapterId, activePage, pageCount, follow }: {
         <ChevronRight className="h-3.5 w-3.5" />
       </button>
       {follow.missing ? <span role="status" className="text-[0.72rem] text-muted">Teks halaman itu tidak ditemukan</span> : null}
-      {editor.isEditable ? (
-        <button
-          type="button"
-          title="Tandai bahwa teks mulai dari halaman pindaian ini"
-          onClick={() => editor.chain().focus().insertContent({ type: "sourcePage", attrs: { page: activePage } }).run()}
-          className={cn(pill, "ml-auto border-accent/25 bg-accent-soft text-accent-dark hover:border-accent/45")}
-        >
-          <BookmarkPlus className="h-3.5 w-3.5" /> Tandai pindaian {activePage}
-        </button>
-      ) : null}
     </div>
   );
 }
