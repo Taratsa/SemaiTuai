@@ -12,7 +12,6 @@ export interface SpellcheckError {
   from: number;
   to: number;
   checkedWord: string;
-  suggestions: string[];
 }
 
 export interface SpellcheckStorage {
@@ -119,12 +118,7 @@ export function findSpellingErrors(
       if (ignored.has(word.toLowerCase()) || spell.correct(word)) continue;
 
       const from = blockPos + 1 + (match.index ?? 0);
-      errors.push({
-        from,
-        to: from + checkedWord.length,
-        checkedWord,
-        suggestions: spell.suggest(word).slice(0, MAX_SUGGESTIONS),
-      });
+      errors.push({ from, to: from + checkedWord.length, checkedWord });
     }
 
     // This textblock is fully checked; do not visit its children again.
@@ -132,6 +126,11 @@ export function findSpellingErrors(
   });
 
   return errors;
+}
+
+/** Slow (nspell tries many variants of the word), so only ever call it for one word the user asked about. */
+export function suggestSpelling(spell: NSpell, word: string): string[] {
+  return spell.suggest(word.replaceAll("’", "'")).slice(0, MAX_SUGGESTIONS);
 }
 
 export function matchSpellingCase(replacement: string, original: string): string {

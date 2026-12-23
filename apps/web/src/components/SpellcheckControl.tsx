@@ -12,6 +12,7 @@ import {
   matchSpellingCase,
   setSpellcheckResults,
   spellcheckLanguage,
+  suggestSpelling,
   type SpellcheckError,
 } from "../lib/spellcheck";
 
@@ -23,6 +24,7 @@ export function SpellcheckControl({ editor, language }: { editor: Editor; langua
   const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">(code ? "loading" : "idle");
   const [errors, setErrors] = useState<SpellcheckError[]>([]);
   const [failure, setFailure] = useState<string | null>(null);
+  const [suggestions, setSuggestions] = useState<Record<string, string[]>>({});
   const spellRef = useRef<NSpell | null>(null);
   const ignoredRef = useRef<Set<string>>(new Set());
   const recheckRef = useRef<() => void>(() => {});
@@ -32,6 +34,7 @@ export function SpellcheckControl({ editor, language }: { editor: Editor; langua
     spellRef.current = null;
     ignoredRef.current = new Set();
     setErrors([]);
+    setSuggestions({});
     setFailure(null);
     if (!code) {
       setStatus("idle");
@@ -110,6 +113,11 @@ export function SpellcheckControl({ editor, language }: { editor: Editor; langua
     recheckRef.current();
   };
 
+  const suggest = (word: string) => {
+    const spell = spellRef.current;
+    if (spell) setSuggestions((known) => ({ ...known, [word]: suggestSpelling(spell, word) }));
+  };
+
   const visibleErrors = errors.slice(0, MAX_LISTED_ERRORS);
   const remaining = errors.length - visibleErrors.length;
 
@@ -179,9 +187,18 @@ export function SpellcheckControl({ editor, language }: { editor: Editor; langua
                       </button>
                     </div>
                   </div>
-                  {error.suggestions.length > 0 ? (
+                  {!Object.hasOwn(suggestions, error.checkedWord) ? (
+                    <button
+                      type="button"
+                      aria-label={`Cari saran untuk ${error.checkedWord}`}
+                      onClick={() => suggest(error.checkedWord)}
+                      className="mt-1 rounded text-[0.72rem] font-medium text-accent-dark hover:underline"
+                    >
+                      Cari saran
+                    </button>
+                  ) : suggestions[error.checkedWord]!.length > 0 ? (
                     <div className="mt-1.5 flex flex-wrap gap-1">
-                      {error.suggestions.map((suggestion) => {
+                      {suggestions[error.checkedWord]!.map((suggestion) => {
                         const replacement = matchSpellingCase(suggestion, error.checkedWord);
                         return (
                           <button
