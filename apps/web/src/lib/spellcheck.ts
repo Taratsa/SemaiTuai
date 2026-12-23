@@ -1,10 +1,11 @@
+import type { DictionaryLanguage } from "@semai-tuai/shared";
 import { Decoration, Extension, type Editor } from "@tiptap/core";
 import NSpell from "nspell";
+import { apiFetch } from "./api";
 
-const DICTIONARY_CODES: Record<string, true> = { en: true, id: true };
+const DICTIONARY_CODES: Record<string, true> = { en: true, id: true } satisfies Record<DictionaryLanguage, true>;
 const CHECK_DEBOUNCE_MS = 300;
 const MAX_SUGGESTIONS = 8;
-const CUSTOM_WORDS_PREFIX = "semai-tuai.spellcheck.words.";
 const WORD_PATTERN = /[\p{L}\p{M}]+(?:['’][\p{L}\p{M}]+)*/gu;
 const LATIN_WORD = /^\p{Script=Latin}[\p{Script=Latin}\p{M}]*(?:['’]\p{Script=Latin}[\p{Script=Latin}\p{M}]*)*$/u;
 const CAPITALIZED = /^\p{Lu}/u;
@@ -32,20 +33,6 @@ export function supportsCustomSpellcheck(language: string | null | undefined): b
   return spellcheckLanguage(language) !== null;
 }
 
-function customWordsKey(code: string): string {
-  return `${CUSTOM_WORDS_PREFIX}${code}`;
-}
-
-function readCustomWords(code: string): string[] {
-  try {
-    const raw = localStorage.getItem(customWordsKey(code));
-    const parsed: unknown = JSON.parse(raw ?? "[]");
-    return Array.isArray(parsed) ? parsed.filter((word): word is string => typeof word === "string" && word.trim().length > 0) : [];
-  } catch {
-    return [];
-  }
-}
-
 function addWordToSpell(spell: NSpell, word: string): void {
   spell.add(word);
   const lower = word.toLowerCase();
@@ -55,16 +42,19 @@ function addWordToSpell(spell: NSpell, word: string): void {
 const dictionaryCache = new Map<string, Promise<NSpell>>();
 
 async function loadDictionary(code: string): Promise<NSpell> {
-  const [aff, dic] = await Promise.all(
-    ["aff", "dic"].map(async (extension) => {
-      const url = `/dictionaries/${code}.${extension}`;
-      const response = await fetch(url);
-      if (!response.ok) throw new Error(`Kamus ejaan gagal dimuat (${response.status}).`);
-      return response.text();
-    }),
-  );
-  const spell = NSpell({ aff, dic });
-  for (const word of readCustomWords(code)) addWordToSpell(spell, word);
+  const [[aff, dic], { words }] = await Promise.all([
+    Promise.all(
+      ["aff", "dic"].map(async (extension) => {
+        const url = `/dictionaries/${code}.${extension}`;
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(`Kamus ejaan gagal dimuat (${response.status}).`);
+        return response.text();
+      }),
+    ),
+    apiFetch<{ words: string[] }>(`/api/dictionary/${code}`),
+  ]);
+  const spell = NSpell({ aff: aff!, dic: dic! });
+  for (const word of words) addWordToSpell(spell, word);
   return spell;
 }
 
@@ -83,18 +73,10 @@ export function loadSpellchecker(language: string): Promise<NSpell> {
   return pending;
 }
 
-export function addCustomWord(language: string, word: string, spell: NSpell): void {
-  const code = spellcheckLanguage(language);
-  const trimmed = word.trim();
-  if (!code || !trimmed) return;
-  addWordToSpell(spell, trimmed);
-  try {
-    const words = new Set(readCustomWords(code));
-    words.add(trimmed);
-    localStorage.setItem(customWordsKey(code), JSON.stringify([...words]));
-  } catch {
-    // A full or unavailable localStorage should not prevent checking this session.
-  }
+/** Adds a word to the dictionary shared by every book in this language. */
+export async function addDictionaryWord(code: string, word: string, spell: NSpell): Promise<void> {
+  await apiFetch(`/api/dictionary/${code}`, { method: "POST", json: { word } });
+  addWordToSpell(spell, word.replaceAll("’", "'"));
 }
 
 export function findSpellingErrors(

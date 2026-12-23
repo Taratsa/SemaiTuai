@@ -60,6 +60,14 @@ export const bookFieldsSchema = z.object({
   description: trimmedString(4000).optional().default(""),
 });
 
+/** Languages that ship a spellcheck dictionary. */
+export const dictionaryLanguageSchema = z.enum(["en", "id"]);
+export type DictionaryLanguage = z.infer<typeof dictionaryLanguageSchema>;
+
+export const dictionaryWordSchema = z.object({
+  word: trimmedString(64).regex(/^[\p{L}\p{M}]+(?:['’][\p{L}\p{M}]+)*$/u, "Kamus hanya menerima satu kata"),
+});
+
 export const createBookSchema = bookFieldsSchema;
 export type CreateBookInput = z.infer<typeof createBookSchema>;
 

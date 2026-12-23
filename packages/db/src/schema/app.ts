@@ -7,6 +7,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -233,4 +234,16 @@ export const activity = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index("activity_book_created_idx").on(table.bookId, table.createdAt)],
+);
+
+/** Spellcheck words shared by every book in one language. */
+export const dictionaryWords = pgTable(
+  "dictionary_words",
+  {
+    language: text("language").notNull(),
+    word: text("word").notNull(),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.language, table.word] })],
 );

@@ -6,7 +6,7 @@ import { matchSpellingCase, suggestSpelling, type SpellcheckError } from "../lib
 import { cn } from "../lib/utils";
 import { Button } from "./Button";
 
-const WIDTH = 256;
+const WIDTH = 304;
 
 interface Target {
   error: SpellcheckError;
@@ -21,11 +21,14 @@ export function SpellingPopup({
   spell,
   errors,
   onReplace,
+  onAddWord,
 }: {
   editor: Editor;
   spell: NSpell | null;
   errors: SpellcheckError[];
   onReplace: (error: SpellcheckError, suggestion: string) => void;
+  /** Absent for visitors, who may not change the shared dictionary. */
+  onAddWord?: (word: string) => void;
 }) {
   const [target, setTarget] = useState<Target | null>(null);
   const [picked, setPicked] = useState(0);
@@ -116,6 +119,20 @@ export function SpellingPopup({
         </p>
       )}
       <div className="mt-3 flex justify-end gap-2">
+        {onAddWord ? (
+          <Button
+            variant="outline"
+            size="sm"
+            className="mr-auto"
+            title="Berlaku untuk semua buku"
+            onClick={() => {
+              setTarget(null);
+              onAddWord(error.checkedWord);
+            }}
+          >
+            Tambah ke kamus
+          </Button>
+        ) : null}
         <Button variant="ghost" size="sm" onClick={() => setTarget(null)}>
           Batal
         </Button>

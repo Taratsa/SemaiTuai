@@ -2,8 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import type { Editor } from "@tiptap/core";
 import type NSpell from "nspell";
 import { LoaderCircle, SpellCheck } from "lucide-react";
+import { toast } from "sonner";
+import { authClient } from "../lib/auth-client";
+import { readErrorMessage } from "../lib/utils";
 import {
-  addCustomWord,
+  addDictionaryWord,
   applySpellingSuggestion,
   CHECK_DEBOUNCE_MS,
   clearSpellcheck,
@@ -22,6 +25,8 @@ const MAX_LISTED_ERRORS = 100;
 /** Spellcheck results and suggestion controls for one editor. */
 export function SpellcheckControl({ editor, language }: { editor: Editor; language: string }) {
   const code = spellcheckLanguage(language);
+  // Only accounts may change the shared dictionary.
+  const signedIn = Boolean(authClient.useSession().data);
   const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">(code ? "loading" : "idle");
   const [errors, setErrors] = useState<SpellcheckError[]>([]);
   const [failure, setFailure] = useState<string | null>(null);
@@ -107,11 +112,16 @@ export function SpellcheckControl({ editor, language }: { editor: Editor; langua
     recheckRef.current();
   };
 
-  const addWord = (word: string) => {
+  const addWord = async (word: string) => {
     const spell = spellRef.current;
     if (!spell) return;
-    addCustomWord(code, word, spell);
-    recheckRef.current();
+    try {
+      await addDictionaryWord(code, word, spell);
+      recheckRef.current();
+      toast.success(`“${word}” ditambahkan ke kamus bersama.`);
+    } catch (cause) {
+      toast.error(readErrorMessage(cause));
+    }
   };
 
   const suggest = (word: string) => {
@@ -124,7 +134,7 @@ export function SpellcheckControl({ editor, language }: { editor: Editor; langua
 
   return (
     <>
-    <SpellingPopup editor={editor} spell={status === "ready" ? spellRef.current : null} errors={errors} onReplace={replace} />
+    <SpellingPopup editor={editor} spell={status === "ready" ? spellRef.current : null} errors={errors} onReplace={replace} onAddWord={signedIn ? (word) => void addWord(word) : undefined} />
     <details
       ref={detailsRef}
       className="relative"
@@ -172,14 +182,16 @@ export function SpellcheckControl({ editor, language }: { editor: Editor; langua
                   <div className="flex items-start justify-between gap-2">
                     <span className="font-medium break-words text-ink">{error.checkedWord}</span>
                     <div className="flex shrink-0 items-center gap-1">
-                      <button
-                        type="button"
-                        aria-label={`Tambahkan ${error.checkedWord} ke kamus`}
-                        onClick={() => addWord(error.checkedWord)}
-                        className="rounded px-1.5 py-0.5 text-[0.7rem] font-medium text-ink-soft hover:bg-surface hover:text-ink"
-                      >
-                        Kamus
-                      </button>
+                      {signedIn ? (
+                        <button
+                          type="button"
+                          aria-label={`Tambahkan ${error.checkedWord} ke kamus`}
+                          onClick={() => void addWord(error.checkedWord)}
+                          className="rounded px-1.5 py-0.5 text-[0.7rem] font-medium text-ink-soft hover:bg-surface hover:text-ink"
+                        >
+                          Kamus
+                        </button>
+                      ) : null}
                       <button
                         type="button"
                         aria-label={`Abaikan ${error.checkedWord}`}
