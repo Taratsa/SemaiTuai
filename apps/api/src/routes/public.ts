@@ -48,7 +48,7 @@ async function publicBookStats(condition: SQL): Promise<Map<string, PublicBookSt
       greatest(b.updated_at, coalesce((select max(r.created_at) from chapters c join chapter_revisions r on r.chapter_id = c.id where c.book_id = b.id), b.updated_at)) as updated
     from books b where ${condition}
   `);
-  return new Map(stats.rows.map((row) => [row.book_id, row]));
+  return new Map(stats.map((row) => [row.book_id, row]));
 }
 
 publicRoutes.get("/public/collection", async (c) => {
@@ -208,7 +208,7 @@ publicRoutes.get("/public/changelog", async (c) => {
     order by at desc
     limit ${PAGE_SIZE}
   `);
-  const entries: ChangeEntry[] = result.rows.map((row) => ({
+  const entries: ChangeEntry[] = result.map((row) => ({
     bookId: row.book_id,
     book: row.book,
     actor: row.actor ?? "Tim redaksi",
@@ -237,6 +237,6 @@ publicRoutes.get("/public/leaderboard", async (c) => {
     order by sum(r.chars_added + r.chars_deleted) desc
     limit 100
   `);
-  const entries: LeaderboardEntry[] = result.rows.map((row) => ({ ...row, total: row.added + row.deleted }));
+  const entries: LeaderboardEntry[] = result.map((row) => ({ ...row, total: row.added + row.deleted }));
   return c.json({ entries });
 });

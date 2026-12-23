@@ -5,7 +5,7 @@ import {
   JOB_OCR,
   JOB_RENDER_PDF,
 } from "@semai-tuai/shared";
-import { pool } from "@semai-tuai/db";
+import { client } from "@semai-tuai/db";
 import { Worker } from "bullmq";
 import Redis from "ioredis";
 import { processBuildEpub } from "./build-epub";
@@ -54,7 +54,7 @@ async function shutdown() {
   try {
     await worker.close();
     await redis.quit();
-    await pool.end();
+    await client.close();
   } catch (error) {
     console.error("[worker] shutdown error", error);
   }

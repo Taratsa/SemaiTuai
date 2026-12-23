@@ -4,7 +4,7 @@
  *   bun packages/auth/src/create-admin.ts <email> --reset-2fa  remove a lost second factor
  */
 import { randomBytes } from "node:crypto";
-import { db, pool, twoFactor, user } from "@semai-tuai/db";
+import { client, db, twoFactor, user } from "@semai-tuai/db";
 import { eq } from "drizzle-orm";
 import { auth } from "./index";
 
@@ -30,5 +30,5 @@ if (option === "--reset-2fa") {
   await db.update(user).set({ role: "superadmin" }).where(eq(user.email, email));
   console.log(`Superadmin created\n  email:    ${email}\n  password: ${password}\nChange it under Settings and turn on two-factor sign-in.`);
 }
-await pool.end();
+await client.close();
 process.exit(0);

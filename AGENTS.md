@@ -90,7 +90,7 @@ bun run dev            # API :3401, collab :3402, web :5273, worker
   - React 19 with TanStack Router and TanStack Query; no Redux or Zustand. Query owns server data, local state owns UI state; invalidate query keys after mutations and poll only while work is active. Live manuscript content is held in Yjs/Hocuspocus, not the Query cache.
   - Authentication UI uses `authClient.useSession()`. Tailwind v4 CSS-first semantic tokens (`paper`, `surface`, `ink`, `line`, `accent`, `moss`, `amber`), Liberation Sans, JetBrains Mono, and existing Button/Modal/Lucide primitives define the visual language.
   - The workspace uses resizable scan/editor panes on desktop and tabs on mobile. Uploads use `XMLHttpRequest` for progress.
-- **Async patterns and composition:** No DI container. Shared modules export singletons or lazy factories (`db`, `pool`, `auth`, `getStorage()`, `getMarkdownCodec()`). Environment values are read into config at module import time; restart processes after changing env values.
+- **Async patterns and composition:** No DI container. Shared modules export singletons or lazy factories (`db`, `client`, `auth`, `getStorage()`, `getMarkdownCodec()`). Environment values are read into config at module import time; restart processes after changing env values.
 - **Workers and subprocesses:**
   - BullMQ jobs use deterministic IDs, `attempts: 1`, and worker concurrency 1. Job handlers update persisted status/log/error, rethrow failures, and clean temporary directories in `finally`.
   - All external binaries go through `runCommand` in `apps/worker/src/tools.ts`, using `spawn(command, args)` with argument arrays. Never interpolate values into a shell command. The default timeout is 180 seconds with `SIGKILL`; output capture is capped.
