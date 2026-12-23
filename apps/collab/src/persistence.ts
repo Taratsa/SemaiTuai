@@ -106,6 +106,7 @@ export async function persistDocument(
   document: Y.Doc,
   userId: string | null,
   submissionId: string | null = null,
+  onCapture?: () => void,
 ): Promise<boolean> {
   const chapterId = chapterIdForDocument(documentName);
   let materialized = false;
@@ -125,6 +126,7 @@ export async function persistDocument(
 
     // Capture the document only after the row lock: concurrent saves wait their turn and
     // must not write a snapshot taken earlier over a newer state.
+    onCapture?.();
     const state = Y.encodeStateAsUpdate(document);
     const now = new Date();
     let markdown: string | null = null;

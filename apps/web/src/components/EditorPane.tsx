@@ -136,15 +136,26 @@ function CollabEditor({
           "aria-multiline": "true",
         },
       },
-      onCreate: ({ editor: instance }) => {
-        onWordCount(countTextWords(instance.getText()));
-      },
-      onUpdate: ({ editor: instance }) => {
-        onWordCount(countTextWords(instance.getText()));
-      },
     },
     [ydoc, provider, user.id, user.name, cursorColor],
   );
+
+  // Report the word count after edits settle: counting and re-rendering on every keystroke is costly on long chapters.
+  useEffect(() => {
+    if (!editor) return;
+    const report = () => onWordCount(countTextWords(editor.getText()));
+    report();
+    let timer: number | undefined;
+    const schedule = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(report, 250);
+    };
+    editor.on("update", schedule);
+    return () => {
+      window.clearTimeout(timer);
+      editor.off("update", schedule);
+    };
+  }, [editor, onWordCount]);
 
   useEffect(() => {
     if (!active || !pendingFigure || !editor) return;

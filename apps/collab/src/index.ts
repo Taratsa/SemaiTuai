@@ -14,20 +14,43 @@ import { authorizeChapter, loadDocument, persistDocument, type CollabContext } f
 
 const activeDocs = new Map<string, Document>();
 
+/** Latest document changes and saved version, so overlapping flushes can share one write. */
+interface DocumentSaveState {
+  version: number;
+  storedVersion: number;
+  inFlight: Set<Promise<void>>;
+}
+const saveStates = new WeakMap<Document, DocumentSaveState>();
+
 /** Writes a chapter and tells everyone in it exactly which state was written. */
 async function store(document: Document, userId: string | null, submissionId: string | null = null): Promise<void> {
   // Taken in the same tick as persistDocument reads the document.
   const snapshot = Buffer.from(Y.encodeSnapshot(Y.snapshot(document))).toString("base64");
   const announce = (message: SaveMessage) => document.broadcastStateless(JSON.stringify(message));
-  try {
-    const started = performance.now();
-    const materialized = await persistDocument(document.name, document, userId, submissionId);
-    debug(`[collab] store ${document.name} materialized=${materialized} ${Math.round(performance.now() - started)}ms`);
-    announce(materialized ? { type: "saved", snapshot, at: new Date().toISOString() } : { type: "save-failed" });
-  } catch (error) {
-    announce({ type: "save-failed" });
-    throw error;
+  const saveState = saveStates.get(document);
+  let capturedVersion = saveState?.version ?? 0;
+  const task = (async () => {
+    try {
+      const started = performance.now();
+      const materialized = await persistDocument(document.name, document, userId, submissionId, () => {
+        if (saveState) capturedVersion = saveState.version;
+      });
+      if (saveState && materialized) saveState.storedVersion = Math.max(saveState.storedVersion, capturedVersion);
+      debug(`[collab] store ${document.name} materialized=${materialized} ${Math.round(performance.now() - started)}ms`);
+      announce(materialized ? { type: "saved", snapshot, at: new Date().toISOString() } : { type: "save-failed" });
+    } catch (error) {
+      announce({ type: "save-failed" });
+      throw error;
+    }
+  })();
+  if (saveState) {
+    saveState.inFlight.add(task);
+    void task.then(
+      () => saveState.inFlight.delete(task),
+      () => saveState.inFlight.delete(task),
+    );
   }
+  return task;
 }
 
 const applyRequestSchema = z.object({
@@ -68,9 +91,15 @@ const hocuspocus = new Hocuspocus<CollabContext>({
   async onLoadDocument({ documentName, document }) {
     if (isPresenceDocument(documentName)) return document;
     await loadDocument(documentName, document);
+    saveStates.set(document, { version: 0, storedVersion: 0, inFlight: new Set() });
     activeDocs.set(documentName, document);
     debug(`[collab] load ${documentName}`);
     return document;
+  },
+
+  async onChange({ document }) {
+    const saveState = saveStates.get(document);
+    if (saveState) saveState.version += 1;
   },
 
   async onStoreDocument({ document, lastContext }) {
@@ -207,9 +236,19 @@ async function handleFlush(request: Request): Promise<Response> {
     const chapterId = chapterIdFromDocName(documentName);
     if (!chapterId || !wanted.has(chapterId)) continue;
     try {
-      // Run the pending write first: it knows who typed. The second write only surfaces failures.
+      const saveState = saveStates.get(document);
+      const startVersion = saveState?.version ?? 0;
+      // Run the pending write first: it knows who typed. If it saved a version at least as new as
+      // this request, a second write is unnecessary. Otherwise the direct write surfaces failures.
       const pending = `onStoreDocument-${documentName}`;
       if (hocuspocus.debouncer.isDebounced(pending)) await hocuspocus.debouncer.executeNow(pending);
+      if (saveState) {
+        while (saveState.inFlight.size > 0) await Promise.allSettled([...saveState.inFlight]);
+        if (saveState.storedVersion >= startVersion) {
+          flushed += 1;
+          continue;
+        }
+      }
       await store(document, null);
       flushed += 1;
     } catch (error) {
