@@ -2,7 +2,7 @@ name: semai-tuai
 
 services:
   postgres:
-    image: postgres:17-alpine
+    image: postgres:19-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: semai_tuai
@@ -11,7 +11,7 @@ services:
     ports:
       - "127.0.0.1:55432:5432"
     volumes:
-      - semai-tuai_postgres:/var/lib/postgresql/data
+      - semai-tuai_postgres:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U semai_tuai -d semai_tuai"]
       interval: 3s
@@ -19,7 +19,7 @@ services:
       retries: 20
 
   redis:
-    image: redis:7-alpine
+    image: redis:8-alpine
     restart: unless-stopped
     ports:
       - "127.0.0.1:56379:6379"
