@@ -7,6 +7,10 @@ const MAX_SUGGESTIONS = 8;
 const CUSTOM_WORDS_PREFIX = "semai-tuai.spellcheck.words.";
 const WORD_PATTERN = /[\p{L}\p{M}]+(?:['’][\p{L}\p{M}]+)*/gu;
 const LATIN_WORD = /^\p{Script=Latin}[\p{Script=Latin}\p{M}]*(?:['’]\p{Script=Latin}[\p{Script=Latin}\p{M}]*)*$/u;
+const CAPITALIZED = /^\p{Lu}/u;
+const ALL_CAPS = /^\p{Lu}{2,}$/u;
+// Nothing, or closing punctuation, before the word (ignoring opening quotes and brackets).
+const SENTENCE_START = /(?:^|[.!?…]["'”’)\]]*)[\s"'“‘(\[]*$/u;
 
 export interface SpellcheckError {
   from: number;
@@ -99,6 +103,9 @@ export function findSpellingErrors(
   ignored: ReadonlySet<string> = new Set(),
 ): SpellcheckError[] {
   const errors: SpellcheckError[] = [];
+  // A capital in mid-sentence marks a proper name, which no dictionary covers.
+  const names = new Set<string>();
+  const sentenceStarts: SpellcheckError[] = [];
 
   doc.descendants((block, blockPos) => {
     if (block.type.spec.code) return false;
@@ -114,18 +121,28 @@ export function findSpellingErrors(
     for (const match of text.matchAll(WORD_PATTERN)) {
       const checkedWord = match[0];
       if (!LATIN_WORD.test(checkedWord)) continue;
+      const capitalized = CAPITALIZED.test(checkedWord);
+      const startsSentence = capitalized && SENTENCE_START.test(text.slice(0, match.index));
+      if (capitalized && !startsSentence) {
+        names.add(checkedWord);
+        continue;
+      }
       const word = checkedWord.replaceAll("’", "'");
-      if (ignored.has(word.toLowerCase()) || spell.correct(word)) continue;
+      if (ALL_CAPS.test(word) || ignored.has(word.toLowerCase()) || spell.correct(word)) continue;
 
       const from = blockPos + 1 + (match.index ?? 0);
-      errors.push({ from, to: from + checkedWord.length, checkedWord });
+      const error = { from, to: from + checkedWord.length, checkedWord };
+      errors.push(error);
+      if (startsSentence) sentenceStarts.push(error);
     }
 
     // This textblock is fully checked; do not visit its children again.
     return false;
   });
 
-  return errors;
+  // A name may also open a sentence; it is known once seen mid-sentence anywhere in the chapter.
+  const known = new Set(sentenceStarts.filter((error) => names.has(error.checkedWord)));
+  return known.size > 0 ? errors.filter((error) => !known.has(error)) : errors;
 }
 
 /** Slow (nspell tries many variants of the word), so only ever call it for one word the user asked about. */

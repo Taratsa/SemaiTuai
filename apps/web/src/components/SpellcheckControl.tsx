@@ -15,6 +15,7 @@ import {
   suggestSpelling,
   type SpellcheckError,
 } from "../lib/spellcheck";
+import { SpellingPopup } from "./SpellingPopup";
 
 const MAX_LISTED_ERRORS = 100;
 
@@ -122,6 +123,8 @@ export function SpellcheckControl({ editor, language }: { editor: Editor; langua
   const remaining = errors.length - visibleErrors.length;
 
   return (
+    <>
+    <SpellingPopup editor={editor} spell={status === "ready" ? spellRef.current : null} errors={errors} onReplace={replace} />
     <details
       ref={detailsRef}
       className="relative"
@@ -226,5 +229,6 @@ export function SpellcheckControl({ editor, language }: { editor: Editor; langua
         ) : null}
       </div>
     </details>
+    </>
   );
 }
