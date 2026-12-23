@@ -1,7 +1,9 @@
+import { useQueryClient } from "@tanstack/react-query";
 import {
-  useCallback,
+  useLayoutEffect,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
@@ -25,20 +27,21 @@ import StarterKit from "@tiptap/starter-kit";
 import { LoaderCircle, RefreshCw, WifiOff } from "lucide-react";
 import * as Y from "yjs";
 import { apiFetch, collabWebSocketUrl } from "../lib/api";
-import { cn, colorForUser, initials } from "../lib/utils";
+import { cn, colorForUser } from "../lib/utils";
 import { Button } from "./Button";
 import { useScrollToTarget, type PageFollow } from "../lib/follow-page";
+import { createPortal } from "react-dom";
+import { useSaveShortcut, useSaveState } from "../lib/save-state";
+import { usePresence } from "../lib/presence";
+import { PresenceBadges } from "./PresenceBadges";
+import { SaveControl } from "./SaveControl";
+import { FiguresPanel } from "./FiguresPanel";
 import { createAssetImage, EditorToolbar, NotesPanel, PageBar } from "./editor-parts";
+import { Spellcheck, supportsCustomSpellcheck } from "../lib/spellcheck";
 
 interface CollabSession {
   ydoc: Y.Doc;
   provider: HocuspocusProvider;
-}
-
-interface PresencePeer {
-  clientId: number;
-  name: string;
-  color: string;
 }
 
 function renderCaret(user: Record<string, unknown>): HTMLElement {
@@ -68,7 +71,9 @@ function countTextWords(text: string): number {
 function CollabEditor({
   ydoc,
   provider,
-  canEdit,
+  active,
+  slots,
+  canAddImages,
   user,
   activePage,
   pageCount,
@@ -76,12 +81,19 @@ function CollabEditor({
   chapterId,
   pendingFigure,
   onFigureInserted,
+  figureSlot,
+  onFigureAdded,
+  bookId,
+  language,
   onWordCount,
   onJumpToPage,
 }: {
   ydoc: Y.Doc;
   provider: HocuspocusProvider;
-  canEdit: boolean;
+  /** Only the active chapter shows the toolbar and receives new images. */
+  active: boolean;
+  slots: PaneSlots | null;
+  canAddImages: boolean;
   user: { id: string; name: string };
   activePage: number;
   pageCount: number;
@@ -89,10 +101,16 @@ function CollabEditor({
   chapterId: string;
   pendingFigure: AssetInfo | null;
   onFigureInserted: () => void;
+  /** Where the image list goes (under the scan); null puts it under the text. */
+  figureSlot: HTMLElement | null;
+  onFigureAdded: (asset: AssetInfo) => void;
+  bookId: string;
+  language: string;
   onWordCount: (count: number) => void;
   onJumpToPage: (page: number) => void;
 }) {
   const cursorColor = colorForUser(user.id);
+  const customSpellcheck = supportsCustomSpellcheck(language);
 
   const editor = useEditor(
     {
@@ -102,6 +120,7 @@ function CollabEditor({
         TableKit.configure({ table: { resizable: false } }),
         SourcePage,
         Footnote,
+        Spellcheck,
         Collaboration.configure({ document: ydoc, field: COLLAB_FIELD }),
         CollaborationCaret.configure({
           provider,
@@ -110,11 +129,11 @@ function CollabEditor({
           selectionRender,
         }),
       ],
-      editable: canEdit,
       editorProps: {
         attributes: {
           class: "tb-editor-content",
-          spellcheck: "true",
+          spellcheck: customSpellcheck ? "false" : "true",
+          lang: language,
           "aria-label": "Naskah bab",
           "aria-multiline": "true",
         },
@@ -126,11 +145,11 @@ function CollabEditor({
         onWordCount(countTextWords(instance.getText()));
       },
     },
-    [ydoc, provider, canEdit, user.id, user.name, cursorColor],
+    [ydoc, provider, user.id, user.name, cursorColor],
   );
 
   useEffect(() => {
-    if (!pendingFigure || !editor) return;
+    if (!active || !pendingFigure || !editor) return;
     const page = pendingFigure.sourcePageNumber;
     editor
       .chain()
@@ -145,9 +164,25 @@ function CollabEditor({
       })
       .run();
     onFigureInserted();
-  }, [pendingFigure, editor, onFigureInserted]);
+  }, [active, pendingFigure, editor, onFigureInserted]);
 
   useScrollToTarget(editor, chapterId, follow);
+
+  useEffect(() => {
+    if (!editor) return;
+    const editorProps = editor.options.editorProps;
+    if (!editorProps || typeof editorProps.attributes === "function") return;
+    editor.setOptions({
+      editorProps: {
+        ...editorProps,
+        attributes: {
+          ...editorProps.attributes,
+          lang: language,
+          spellcheck: supportsCustomSpellcheck(language) ? "false" : "true",
+        },
+      },
+    });
+  }, [editor, language]);
 
   const onSurfaceClick = (event: ReactMouseEvent<HTMLDivElement>) => {
     if (!(event.target instanceof Element)) return;
@@ -159,7 +194,7 @@ function CollabEditor({
 
   if (!editor) {
     return (
-      <div className="flex flex-1 items-center justify-center">
+      <div className="flex items-center justify-center py-16">
         <LoaderCircle className="h-5 w-5 animate-spin text-line-strong" />
       </div>
     );
@@ -167,29 +202,42 @@ function CollabEditor({
 
   return (
     <>
-      {canEdit ? (
-        <EditorToolbar editor={editor} />
-      ) : (
-        <div className="border-b border-line bg-paper/70 px-4 py-2 text-center text-[0.76rem] text-muted">
-          Naskah hanya-baca. Penyunting mengirim perubahan lewat tombol “Usulkan perubahan”.
-        </div>
-      )}
-
-      <PageBar editor={editor} chapterId={chapterId} activePage={activePage} pageCount={pageCount} follow={follow} />
-
-      <div className="tb-editor-scroll" onClick={onSurfaceClick}>
+      <div onClick={onSurfaceClick}>
         <EditorContent editor={editor} />
       </div>
-      <NotesPanel editor={editor} />
+      {active && slots ? (
+        <>
+          {createPortal(
+            <>
+              <EditorToolbar editor={editor} language={language} />
+              <PageBar editor={editor} chapterId={chapterId} activePage={activePage} pageCount={pageCount} follow={follow} />
+            </>,
+            slots.toolbar,
+          )}
+          {createPortal(<NotesPanel editor={editor} />, slots.below)}
+          {createPortal(
+            <FiguresPanel editor={editor} bookId={bookId} canAdd={canAddImages} onAdded={onFigureAdded} />,
+            figureSlot ?? slots.below,
+          )}
+        </>
+      ) : null}
     </>
   );
 }
 
-export interface EditorPaneProps {
-  chapter: ChapterSummary;
-  /** Chapter selector shown as this pane's heading. */
-  chapterPicker: ReactNode;
-  canEdit: boolean;
+/** A dropped connection usually returns within seconds, so it is only reported after this long. */
+const RECONNECT_GRACE_MS = 10_000;
+
+/** Where the open chapter puts its controls, around the shared scrolling text. */
+interface PaneSlots {
+  status: HTMLElement;
+  toolbar: HTMLElement;
+  below: HTMLElement;
+  footer: HTMLElement;
+}
+
+interface SharedProps {
+  canAddImages: boolean;
   user: { id: string; name: string };
   activePage: number;
   pageCount: number;
@@ -197,12 +245,99 @@ export interface EditorPaneProps {
   onJumpToPage: (page: number) => void;
   pendingFigure: AssetInfo | null;
   onFigureInserted: () => void;
+  /** Where the image list goes (under the scan); null puts it under the text. */
+  figureSlot: HTMLElement | null;
+  onFigureAdded: (asset: AssetInfo) => void;
+  language: string;
 }
 
-export function EditorPane({
+export interface EditorPaneProps extends SharedProps {
+  chapters: ChapterSummary[];
+  activeChapterId: string;
+  onActiveChapterChange: (chapterId: string) => void;
+  /** Chapter selector shown as this pane's heading. */
+  chapterPicker: ReactNode;
+}
+
+/** All chapters in one scroll. Each opens its live session when it comes near the view. */
+export function EditorPane({ chapters, activeChapterId, onActiveChapterChange, chapterPicker, ...shared }: EditorPaneProps) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const [status, setStatus] = useState<HTMLElement | null>(null);
+  const [toolbar, setToolbar] = useState<HTMLElement | null>(null);
+  const [below, setBelow] = useState<HTMLElement | null>(null);
+  const [footer, setFooter] = useState<HTMLElement | null>(null);
+  const slots = useMemo(
+    () => (status && toolbar && below && footer ? { status, toolbar, below, footer } : null),
+    [status, toolbar, below, footer],
+  );
+  // The chapter the scroll position already shows; any other active chapter was picked elsewhere.
+  const inView = useRef<string | null>(null);
+
+  const report = (chapterId: string) => {
+    inView.current = chapterId;
+    onActiveChapterChange(chapterId);
+  };
+
+  useLayoutEffect(() => {
+    if (inView.current === activeChapterId) return;
+    inView.current = activeChapterId;
+    const box = scroller.current;
+    const section = box?.querySelector(`[data-chapter="${activeChapterId}"]`);
+    if (box && section) box.scrollTop += section.getBoundingClientRect().top - box.getBoundingClientRect().top;
+  }, [activeChapterId]);
+
+  const onScroll = () => {
+    const box = scroller.current;
+    if (!box) return;
+    const view = box.getBoundingClientRect();
+    // While the chapter holding the cursor is still on screen, the controls stay with it.
+    const focused = document.activeElement?.closest("[data-chapter]");
+    const rect = focused?.getBoundingClientRect();
+    let current = rect && rect.top < view.bottom - 80 && rect.bottom > view.top + 80 ? focused : null;
+    if (!current) {
+      for (const section of box.querySelectorAll("[data-chapter]")) {
+        if (section.getBoundingClientRect().top > view.top + 80) break;
+        current = section;
+      }
+    }
+    const id = current?.getAttribute("data-chapter");
+    if (id && id !== inView.current) report(id);
+  };
+
+  return (
+    <div className="flex h-full min-h-0 flex-col bg-surface">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface/90 px-4 py-2.5">
+        <div className="min-w-0">
+          <div className="rule-label">Naskah</div>
+          <div className="mt-1">{chapterPicker}</div>
+        </div>
+        <div ref={setStatus} className="flex items-center gap-2.5" />
+      </div>
+      <div ref={setToolbar} />
+      <div ref={scroller} onScroll={onScroll} className="tb-editor-scroll tb-editor-flow min-h-0 flex-1">
+        {chapters.map((chapter) => (
+          <ChapterSection
+            key={chapter.id}
+            {...shared}
+            chapter={chapter}
+            active={chapter.id === activeChapterId}
+            slots={slots}
+            onFocus={() => report(chapter.id)}
+          />
+        ))}
+      </div>
+      <div ref={setBelow} />
+      <div ref={setFooter} />
+    </div>
+  );
+}
+
+function ChapterSection({
   chapter,
-  chapterPicker,
-  canEdit,
+  active,
+  slots,
+  onFocus,
+  canAddImages,
   user,
   activePage,
   pageCount,
@@ -210,29 +345,58 @@ export function EditorPane({
   onJumpToPage,
   pendingFigure,
   onFigureInserted,
-}: EditorPaneProps) {
+  figureSlot,
+  onFigureAdded,
+  language,
+}: SharedProps & { chapter: ChapterSummary; active: boolean; slots: PaneSlots | null; onFocus: () => void }) {
+  const queryClient = useQueryClient();
+  const element = useRef<HTMLElement>(null);
+  const [near, setNear] = useState(active);
   const [session, setSession] = useState<CollabSession | null>(null);
   const [syncReady, setSyncReady] = useState(false);
   const [transportStatus, setTransportStatus] = useState("connecting");
   const [connectionError, setConnectionError] = useState<string | null>(null);
   const [retryTick, setRetryTick] = useState(0);
   const [wordCount, setWordCount] = useState(chapter.wordCount);
-  const [peers, setPeers] = useState<PresencePeer[]>([]);
-
-  const handleWordCount = useCallback((count: number) => setWordCount(count), []);
-  const handleFigureInserted = useCallback(() => onFigureInserted(), [onFigureInserted]);
+  // Once open, a chapter stays open so scrolling back is instant and nothing typed is dropped.
+  const open = near || active;
 
   useEffect(() => {
-    setWordCount(chapter.wordCount);
-  }, [chapter.id]);
+    if (active) setNear(true);
+  }, [active]);
 
   useEffect(() => {
+    const section = element.current;
+    const box = section?.parentElement;
+    if (!section || !box) return;
+    const intersection = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) setNear(true);
+      },
+      { root: box, rootMargin: "600px 0px" },
+    );
+    intersection.observe(section);
+    // A chapter above the view that grows as it loads must not push the text being read.
+    let height = section.offsetHeight;
+    const resize = new ResizeObserver(() => {
+      const next = section.offsetHeight;
+      if (section.getBoundingClientRect().top + height <= box.getBoundingClientRect().top + 80) box.scrollTop += next - height;
+      height = next;
+    });
+    resize.observe(section);
+    return () => {
+      intersection.disconnect();
+      resize.disconnect();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
     let cancelled = false;
     setSession(null);
     setSyncReady(false);
     setConnectionError(null);
     setTransportStatus("connecting");
-    setPeers([]);
 
     const ydoc = new Y.Doc();
     const provider = new HocuspocusProvider({
@@ -256,8 +420,15 @@ export function EditorPane({
     const onAuthFailed = () => {
       if (cancelled) return;
       setConnectionError("Autentikasi kolaborasi gagal.");
+      // The chapter may have been deleted; refreshing the list moves on to another one.
+      void queryClient.invalidateQueries({ queryKey: ["book", chapter.bookId] });
     };
 
+    // The server closes a single chapter when it was deleted or access changed; refresh the list.
+    const onClose = () => {
+      if (!cancelled) void queryClient.invalidateQueries({ queryKey: ["book", chapter.bookId] });
+    };
+    provider.on("close", onClose);
     provider.on("synced", onSynced);
     provider.on("status", onStatus);
     provider.on("authenticationFailed", onAuthFailed);
@@ -266,96 +437,56 @@ export function EditorPane({
 
     return () => {
       cancelled = true;
+      provider.off("close", onClose);
       provider.off("synced", onSynced);
       provider.off("status", onStatus);
       provider.off("authenticationFailed", onAuthFailed);
       provider.destroy();
       ydoc.destroy();
     };
-  }, [chapter.id, user.id, user.name, retryTick]);
+  }, [open, chapter.id, user.id, user.name, retryTick]);
 
+  const peers = usePresence({ chapterId: active ? chapter.id : "", name: user.name, color: colorForUser(user.id), page: pageCount > 0 ? activePage : null });
+
+  const saving = useSaveState(session, true);
+  useSaveShortcut(() => {
+    if (active) saving.save();
+  });
+  const offline = transportStatus !== "connected";
+  const [longOffline, setLongOffline] = useState(false);
   useEffect(() => {
-    if (!session) return;
-    const awareness = session.provider.awareness;
-    if (!awareness) return;
-    const update = () => {
-      const localId = awareness.clientID;
-      const next: PresencePeer[] = [];
-      awareness.getStates().forEach((rawState, clientId) => {
-        if (clientId === localId) return;
-        const userState = rawState.user;
-        if (typeof userState !== "object" || userState === null) return;
-        const record = userState as Record<string, unknown>;
-        if (typeof record.name !== "string" || record.name.length === 0) return;
-        next.push({
-          clientId,
-          name: record.name,
-          color: typeof record.color === "string" ? record.color : "#b44622",
-        });
-      });
-      setPeers(next);
-    };
-    update();
-    awareness.on("change", update);
-    return () => {
-      awareness.off("change", update);
-    };
-  }, [session]);
+    if (!offline) return setLongOffline(false);
+    const timer = window.setTimeout(() => setLongOffline(true), RECONNECT_GRACE_MS);
+    return () => window.clearTimeout(timer);
+  }, [offline]);
+  // Unsaved text is reported at once: only the connection badge waits.
+  const save = offline && saving.status !== "saved"
+    ? { tone: "error" as const, label: "Belum tersimpan: koneksi terputus" }
+    : {
+        saved: { tone: "ok" as const, label: "Tersimpan" },
+        unsaved: { tone: "pending" as const, label: "Belum tersimpan" },
+        saving: { tone: "busy" as const, label: "Menyimpan…" },
+        failed: { tone: "error" as const, label: "Gagal menyimpan" },
+      }[saving.status];
 
-  const status = useMemo(() => {
-    if (connectionError) {
-      return { label: "Koneksi gagal", dot: "bg-red-600", className: "text-red-800 bg-red-50 border-red-200" };
-    }
-    if (!syncReady) {
-      return { label: "Menghubungkan", dot: "bg-amber animate-pulse", className: "text-amber/90 bg-amber-soft border-amber/20" };
-    }
-    if (transportStatus === "connected") {
-      return { label: "Langsung", dot: "bg-moss", className: "text-moss bg-moss-soft border-moss/20" };
-    }
-    return { label: "Menghubungkan ulang", dot: "bg-amber animate-pulse", className: "text-amber/90 bg-amber-soft border-amber/20" };
-  }, [connectionError, syncReady, transportStatus]);
+  const status = connectionError
+    ? { label: "Koneksi gagal", dot: "bg-red-600", className: "text-red-800 bg-red-50 border-red-200" }
+    : !syncReady
+      ? { label: "Menghubungkan", dot: "bg-amber animate-pulse", className: "text-amber/90 bg-amber-soft border-amber/20" }
+      : longOffline
+        ? { label: "Menghubungkan ulang", dot: "bg-amber animate-pulse", className: "text-amber/90 bg-amber-soft border-amber/20" }
+        : { label: "Langsung", dot: "bg-moss", className: "text-moss bg-moss-soft border-moss/20" };
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-surface">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface/90 px-4 py-2.5">
-        <div className="min-w-0">
-          <div className="rule-label">Naskah</div>
-          <div className="mt-1">{chapterPicker}</div>
-        </div>
-        <div className="flex items-center gap-2.5">
-          {peers.length > 0 ? (
-            <div className="flex items-center -space-x-1.5" aria-label="Kolaborator yang hadir">
-              {peers.slice(0, 4).map((peer) => (
-                <span
-                  key={peer.clientId}
-                  title={`${peer.name} sedang di sini`}
-                  className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-surface text-[0.58rem] font-semibold text-white"
-                  style={{ backgroundColor: peer.color }}
-                >
-                  {initials(peer.name)}
-                </span>
-              ))}
-              {peers.length > 4 ? (
-                <span className="flex h-6 items-center rounded-full border-2 border-surface bg-paper px-1.5 text-[0.6rem] font-medium text-ink-soft">
-                  +{peers.length - 4}
-                </span>
-              ) : null}
-            </div>
-          ) : null}
-          <span
-            className={cn(
-              "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[0.68rem] font-medium whitespace-nowrap",
-              status.className,
-            )}
-          >
-            <span className={cn("h-1.5 w-1.5 rounded-full", status.dot)} />
-            {status.label}
-          </span>
-        </div>
-      </div>
-
+    <section
+      ref={element}
+      data-chapter={chapter.id}
+      aria-label={chapter.title}
+      onFocus={onFocus}
+      className="min-h-[60%] border-b border-dashed border-line-strong last:min-h-full last:border-b-0"
+    >
       {connectionError ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-4 px-8 text-center">
+        <div className="flex flex-col items-center gap-4 px-8 py-16 text-center">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-red-50 text-red-700">
             <WifiOff className="h-5 w-5" />
           </div>
@@ -369,19 +500,11 @@ export function EditorPane({
           </Button>
         </div>
       ) : !session || !syncReady ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-4 px-8 text-center">
+        <div className="flex flex-col items-center gap-4 px-8 py-16 text-center">
           <LoaderCircle className="h-6 w-6 animate-spin text-accent" />
           <div>
             <h3 className="font-display text-[1.45rem] font-medium text-ink">Membuka bab bersama…</h3>
-            <p className="mt-1.5 text-[0.82rem] text-muted">
-              Memuat revisi Markdown terbaru dan bergabung ke sesi langsung.
-            </p>
-          </div>
-          <div className="w-full max-w-sm space-y-2.5 pt-2">
-            <div className="h-3 w-2/3 animate-pulse rounded bg-paper-deep" />
-            <div className="h-3 w-full animate-pulse rounded bg-paper-deep" />
-            <div className="h-3 w-5/6 animate-pulse rounded bg-paper-deep" />
-            <div className="h-3 w-1/2 animate-pulse rounded bg-paper-deep" />
+            <p className="mt-1.5 text-[0.82rem] text-muted">{chapter.title}</p>
           </div>
         </div>
       ) : (
@@ -389,25 +512,52 @@ export function EditorPane({
           key={chapter.id}
           ydoc={session.ydoc}
           provider={session.provider}
-          canEdit={canEdit}
+          active={active}
+          slots={slots}
+          canAddImages={canAddImages}
           user={user}
           activePage={activePage}
           pageCount={pageCount}
           follow={follow}
           chapterId={chapter.id}
           pendingFigure={pendingFigure}
-          onFigureInserted={handleFigureInserted}
-          onWordCount={handleWordCount}
+          onFigureInserted={onFigureInserted}
+          figureSlot={figureSlot}
+          onFigureAdded={onFigureAdded}
+          bookId={chapter.bookId}
+          language={language}
+          onWordCount={setWordCount}
           onJumpToPage={onJumpToPage}
         />
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-surface/80 px-4 py-1.5 text-[0.7rem] text-muted">
-        <span>{wordCount.toLocaleString("id-ID")} kata</span>
-        <span className="hidden sm:inline">Tersimpan otomatis ke Markdown utama · EPUB dibuat dari revisi tersimpan</span>
-        <span className="font-mono text-[0.64rem] tracking-wide">sinkronisasi dua arah</span>
-      </div>
-    </div>
+      {active && slots
+        ? createPortal(
+            <>
+              <PresenceBadges peers={peers} onJump={onJumpToPage} />
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[0.68rem] font-medium whitespace-nowrap",
+                  status.className,
+                )}
+              >
+                <span className={cn("h-1.5 w-1.5 rounded-full", status.dot)} />
+                {status.label}
+              </span>
+            </>,
+            slots.status,
+          )
+        : null}
+      {active && slots
+        ? createPortal(
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-surface/80 px-4 py-1.5 text-[0.7rem] text-muted">
+              <span>{wordCount.toLocaleString("id-ID")} kata</span>
+              <span className="hidden lg:inline">Disimpan otomatis · EPUB dibuat dari versi tersimpan</span>
+              {syncReady ? <SaveControl {...save} at={saving.savedAt} onSave={saving.save} /> : null}
+            </div>,
+            slots.footer,
+          )
+        : null}
+    </section>
   );
 }
-

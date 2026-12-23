@@ -1,17 +1,18 @@
-import { LoaderCircle } from "lucide-react";
+import { lazy, Suspense } from "react";
+import { PageLoader } from "../components/PageLoader";
 import { authClient } from "../lib/auth-client";
-import { DashboardPage } from "./DashboardPage";
 import { LandingPage } from "./LandingPage";
+
+const DashboardPage = lazy(() => import("./DashboardPage").then((module) => ({ default: module.DashboardPage })));
 
 /** "/" is the public landing page for visitors and the dashboard for signed-in people. */
 export function HomePage() {
   const { data: session, isPending } = authClient.useSession();
-  if (isPending) {
-    return (
-      <div className="paper-grain flex h-dvh items-center justify-center">
-        <LoaderCircle className="h-5 w-5 animate-spin text-accent" />
-      </div>
-    );
-  }
-  return session ? <DashboardPage /> : <LandingPage />;
+  if (isPending) return <PageLoader />;
+  if (!session) return <LandingPage />;
+  return (
+    <Suspense fallback={<PageLoader />}>
+      <DashboardPage />
+    </Suspense>
+  );
 }

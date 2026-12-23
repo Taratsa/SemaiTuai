@@ -5,6 +5,6 @@ import { db, pool } from "./index";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-await migrate(db, { migrationsFolder: path.join(here, "../drizzle") });
+await migrate(db, { migrationsFolder: process.env.MIGRATIONS_DIR ?? path.join(here, "../drizzle") });
 await pool.end();
 console.log("[db] migrations applied");

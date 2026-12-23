@@ -1,11 +1,17 @@
-import "./fonts/liberation-sans.css";
+import "./fonts/semai-sans.css";
 import "@fontsource-variable/jetbrains-mono/index.css";
 import "./styles.css";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { createRoot } from "react-dom/client";
 import { Toaster } from "sonner";
+import { PageLoader } from "./components/PageLoader";
 import { routeTree } from "./router";
+
+// A tab opened before a deploy asks for page chunks that are gone; reloading picks up the new ones.
+window.addEventListener("vite:preloadError", () => {
+  if (navigator.onLine) window.location.reload();
+});
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -17,7 +23,7 @@ const queryClient = new QueryClient({
   },
 });
 
-const router = createRouter({ routeTree, defaultPreload: "intent" });
+const router = createRouter({ routeTree, defaultPreload: "intent", defaultPendingComponent: PageLoader });
 
 declare module "@tanstack/react-router" {
   interface Register {
@@ -39,7 +45,7 @@ createRoot(rootElement).render(
           background: "#1d1a16",
           color: "#fffdf8",
           border: "1px solid #3a342d",
-          fontFamily: "'Liberation Sans', sans-serif",
+          fontFamily: "'Semai Sans', sans-serif",
           fontSize: "0.82rem",
         },
       }}

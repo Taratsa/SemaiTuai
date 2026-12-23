@@ -2,6 +2,7 @@ import {
   BUILD_QUEUE,
   JOB_BUILD_EPUB,
   JOB_IMPORT_EPUB,
+  JOB_OCR,
   JOB_RENDER_PDF,
 } from "@semai-tuai/shared";
 import { pool } from "@semai-tuai/db";
@@ -10,6 +11,7 @@ import Redis from "ioredis";
 import { processBuildEpub } from "./build-epub";
 import { processImportEpub } from "./import-epub";
 import { workerConfig } from "./config";
+import { processOcr } from "./ocr";
 import { processRenderPdf } from "./render-pdf";
 import { warmEpubValidator } from "./validate-epub";
 
@@ -24,6 +26,7 @@ const worker = new Worker(
     if (job.name === JOB_RENDER_PDF) return processRenderPdf(job);
     if (job.name === JOB_BUILD_EPUB) return processBuildEpub(job);
     if (job.name === JOB_IMPORT_EPUB) return processImportEpub(job);
+    if (job.name === JOB_OCR) return processOcr(job);
     throw new Error(`Jenis tugas tidak dikenal: ${job.name}`);
   },
   {

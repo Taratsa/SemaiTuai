@@ -1,4 +1,4 @@
-import { BUILD_QUEUE, JOB_BUILD_EPUB, JOB_IMPORT_EPUB, JOB_RENDER_PDF } from "@semai-tuai/shared";
+import { BUILD_QUEUE, JOB_BUILD_EPUB, JOB_IMPORT_EPUB, JOB_OCR, JOB_RENDER_PDF, type OcrEngine } from "@semai-tuai/shared";
 import { Queue, QueueEvents } from "bullmq";
 import Redis from "ioredis";
 import { config } from "./config";
@@ -51,4 +51,12 @@ export async function enqueueBuildEpub(buildId: string, bookId: string): Promise
       removeOnFail: 100,
     },
   );
+}
+
+/** Returns false when this scan already has an OCR job waiting or running. */
+export async function enqueueOcr(data: { bookId: string; sourceFileId: string; userId: string; engine: OcrEngine }): Promise<boolean> {
+  const jobId = `ocr-${data.sourceFileId}`;
+  if (await pipelineQueue.getJob(jobId)) return false;
+  await pipelineQueue.add(JOB_OCR, data, { jobId, attempts: 1, removeOnComplete: true, removeOnFail: true });
+  return true;
 }

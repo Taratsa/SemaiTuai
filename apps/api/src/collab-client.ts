@@ -1,12 +1,12 @@
 import { config } from "./config";
 import { HttpError } from "./http";
 
-function post(pathname: string, body: unknown): Promise<Response> {
+function post(pathname: string, body: unknown, timeoutMs = 5000): Promise<Response> {
   return fetch(`${config.collabInternalUrl}${pathname}`, {
     method: "POST",
     headers: { "content-type": "application/json", "x-internal-secret": config.internalSecret },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(5000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
 }
 
@@ -29,15 +29,16 @@ export async function flushCollabChapters(chapterIds: string[]): Promise<void> {
   }
 }
 
-/** Writes `markdown` into the live chapter, only if it still reads `expected`. */
+/** Writes `markdown` into the live chapter; with `expected`, only if it still reads that. */
 export async function applyToCollabChapter(input: {
   chapterId: string;
-  expected: string;
+  expected?: string;
   markdown: string;
   userId: string;
-  submissionId: string;
+  submissionId?: string;
 }): Promise<void> {
-  const response = await post("/internal/apply", input).catch(() => null);
+  // Longer than a flush: giving up on a write that then succeeds would report a false failure.
+  const response = await post("/internal/apply", input, 30_000).catch(() => null);
   if (response?.status === 409) {
     throw new HttpError(409, "Bab berubah saat Anda meninjau. Periksa perbedaan terbaru, lalu coba lagi.");
   }

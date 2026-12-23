@@ -1,9 +1,13 @@
 import { auth } from "@semai-tuai/auth";
-import { books, db } from "@semai-tuai/db";
-import type { ChangeEntry, CollectionBook, LeaderboardEntry } from "@semai-tuai/shared";
-import { desc, eq, sql, type SQL } from "drizzle-orm";
+import { books, builds, db } from "@semai-tuai/db";
+import type { ChangeEntry, CollectionBook, FinishedBook, LeaderboardEntry } from "@semai-tuai/shared";
+import { getStorage } from "@semai-tuai/storage";
+import { and, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { Hono, type Context } from "hono";
-import { parseUuid } from "../http";
+import { downloadFilename } from "../download";
+import { HttpError, parseUuid, requireUuidParam } from "../http";
+
+const storage = getStorage();
 
 /**
  * Read-only. Visitors see only published books; signed-in people see every book.
@@ -20,14 +24,17 @@ function visibleTo(signedIn: boolean): SQL {
   return signedIn ? sql`true` : sql`b.public_listed`;
 }
 
-publicRoutes.get("/public/collection", async (c) => {
-  const signedIn = await isSignedIn(c);
-  const listed = await db
-    .select()
-    .from(books)
-    .where(signedIn ? undefined : eq(books.publicListed, true))
-    .orderBy(desc(books.updatedAt));
-  const stats = await db.execute<{ book_id: string; chapters: number; words: number; pages: number; contributors: string[] | null; updated: Date }>(sql`
+type PublicBookStatsRow = {
+  book_id: string;
+  chapters: number;
+  words: number;
+  pages: number;
+  contributors: string[] | null;
+  updated: Date;
+};
+
+async function publicBookStats(condition: SQL): Promise<Map<string, PublicBookStatsRow>> {
+  const stats = await db.execute<PublicBookStatsRow>(sql`
     select b.id as book_id,
       (select count(*)::int from chapters c where c.book_id = b.id) as chapters,
       (select coalesce(sum(r.word_count), 0)::int from chapters c join chapter_revisions r on r.id = c.current_revision_id where c.book_id = b.id) as words,
@@ -39,9 +46,19 @@ publicRoutes.get("/public/collection", async (c) => {
           where c.book_id = b.id and r.submission_id is null
       ) people) as contributors,
       greatest(b.updated_at, coalesce((select max(r.created_at) from chapters c join chapter_revisions r on r.chapter_id = c.id where c.book_id = b.id), b.updated_at)) as updated
-    from books b where ${visibleTo(signedIn)}
+    from books b where ${condition}
   `);
-  const byBook = new Map(stats.rows.map((row) => [row.book_id, row]));
+  return new Map(stats.rows.map((row) => [row.book_id, row]));
+}
+
+publicRoutes.get("/public/collection", async (c) => {
+  const signedIn = await isSignedIn(c);
+  const listed = await db
+    .select()
+    .from(books)
+    .where(signedIn ? undefined : eq(books.publicListed, true))
+    .orderBy(desc(books.updatedAt));
+  const byBook = await publicBookStats(visibleTo(signedIn));
   const list: CollectionBook[] = listed.map((book) => {
     const row = byBook.get(book.id);
     return {
@@ -61,6 +78,95 @@ publicRoutes.get("/public/collection", async (c) => {
     };
   });
   return c.json({ books: list });
+});
+
+/** Published, completed books shown on /hasil-kerja, with their latest validated EPUB. */
+publicRoutes.get("/public/finished", async (c) => {
+  const signedIn = await isSignedIn(c);
+  const listed = await db
+    .select()
+    .from(books)
+    .where(and(eq(books.publicListed, true), eq(books.completed, true)))
+    .orderBy(desc(books.updatedAt));
+  if (listed.length === 0) return c.json({ books: [] });
+
+  const ids = listed.map((book) => book.id);
+  const byBook = await publicBookStats(sql`b.public_listed and b.completed`);
+  const buildRows = await db
+    .selectDistinctOn([builds.bookId], {
+      bookId: builds.bookId,
+      artifactKey: builds.artifactKey,
+      artifactSize: builds.artifactSize,
+      finishedAt: builds.finishedAt,
+    })
+    .from(builds)
+    .where(and(inArray(builds.bookId, ids), eq(builds.status, "succeeded")))
+    .orderBy(builds.bookId, desc(builds.createdAt));
+  const buildsByBook = new Map(buildRows.map((build) => [build.bookId, build]));
+
+  const list: FinishedBook[] = listed.map((book) => {
+    const row = byBook.get(book.id);
+    const build = buildsByBook.get(book.id);
+    const coverVersion = book.coverKey?.split("/").pop();
+    return {
+      id: book.id,
+      title: book.title,
+      subtitle: book.subtitle,
+      author: book.author,
+      publisher: book.publisher,
+      description: book.description,
+      pageCount: row?.pages ?? 0,
+      chapterCount: row?.chapters ?? 0,
+      wordCount: row?.words ?? 0,
+      updatedAt: new Date(row?.updated ?? book.updatedAt).toISOString(),
+      contributors: row?.contributors ?? [],
+      openForContributions: book.publicContrib,
+      coverUrl: book.coverKey ? `/api/public/books/${book.id}/cover?v=${coverVersion ?? ""}` : null,
+      epub: build?.artifactKey
+        ? {
+            url: `/api/public/books/${book.id}/epub`,
+            finishedAt: build.finishedAt?.toISOString() ?? null,
+            size: build.artifactSize,
+          }
+        : null,
+      mine: signedIn,
+    };
+  });
+  return c.json({ books: list });
+});
+
+publicRoutes.get("/public/books/:bookId/cover", async (c) => {
+  const bookId = requireUuidParam(c, "bookId");
+  const [book] = await db.select().from(books).where(eq(books.id, bookId)).limit(1);
+  if (!book || !book.publicListed || !book.coverKey) throw new HttpError(404, "Sampul tidak ditemukan");
+  return new Response(Bun.file(storage.absolutePath(book.coverKey)), {
+    headers: { "Content-Type": "image/webp", "Cache-Control": "public, max-age=3600", "X-Content-Type-Options": "nosniff" },
+  });
+});
+
+publicRoutes.get("/public/books/:bookId/epub", async (c) => {
+  const bookId = requireUuidParam(c, "bookId");
+  const [book] = await db.select().from(books).where(eq(books.id, bookId)).limit(1);
+  if (!book || !book.publicListed || !book.completed) throw new HttpError(404, "EPUB tidak ditemukan");
+  const [build] = await db
+    .select()
+    .from(builds)
+    .where(and(eq(builds.bookId, book.id), eq(builds.status, "succeeded")))
+    .orderBy(desc(builds.createdAt))
+    .limit(1);
+  if (!build?.artifactKey) throw new HttpError(404, "EPUB belum tersedia");
+  const file = Bun.file(storage.absolutePath(build.artifactKey));
+  if (!(await file.exists())) throw new HttpError(404, "Berkas EPUB tidak ada di penyimpanan");
+  const names = downloadFilename(book.title);
+  return new Response(file, {
+    headers: {
+      "Content-Type": "application/epub+zip",
+      "Content-Length": String(file.size),
+      "Content-Disposition": `attachment; filename="${names.ascii}"; filename*=UTF-8''${names.encoded}`,
+      "Cache-Control": "public, max-age=300",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
 });
 
 const PAGE_SIZE = 100;

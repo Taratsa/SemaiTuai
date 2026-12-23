@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { matchWords, type PageMap, type PageTarget } from "@semai-tuai/shared";
 import type { Editor } from "@tiptap/react";
@@ -10,29 +10,17 @@ export interface ScrollTarget extends PageTarget {
 
 export interface PageFollow {
   map: PageMap | undefined;
-  /** While true, turning the scan page moves the text too. */
-  linked: boolean;
-  setLinked: (linked: boolean) => void;
   target: ScrollTarget | null;
   missing: boolean;
-  /** Moves the text to a page. */
+  /** Moves the text to a page. The scan pane is turned separately. */
   jump: (page: number) => void;
-  /** Turns the scan to a page without moving the text. */
-  showScan: (page: number) => void;
   clear: () => void;
 }
 
-export function usePageFollow(
-  url: string,
-  activePage: number,
-  onPageChange: (page: number) => void,
-  openChapter: (chapterId: string) => void,
-): PageFollow {
+export function usePageFollow(url: string, openChapter: (chapterId: string) => void): PageFollow {
   const map = useQuery({ queryKey: ["page-map", url], queryFn: () => apiFetch<PageMap>(url), staleTime: 30_000 }).data;
-  const [linked, setLinked] = useState(true);
   const [target, setTarget] = useState<ScrollTarget | null>(null);
   const [missing, setMissing] = useState(false);
-  const handled = useRef(activePage);
 
   const jump = useCallback(
     (page: number) => {
@@ -45,19 +33,8 @@ export function usePageFollow(
     [map, openChapter],
   );
 
-  useEffect(() => {
-    // Only a page change moves the text; picking a chapter by hand must not be undone.
-    if (handled.current === activePage) return;
-    handled.current = activePage;
-    if (linked) jump(activePage);
-  }, [activePage, linked, jump]);
-
-  const showScan = (page: number) => {
-    handled.current = page;
-    onPageChange(page);
-  };
   const clear = useCallback(() => setTarget(null), []);
-  return { map, linked, setLinked, target, missing, jump, showScan, clear };
+  return { map, target, missing, jump, clear };
 }
 
 /** Where each page of this chapter starts in the open document, in reading order. */

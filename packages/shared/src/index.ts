@@ -11,6 +11,14 @@ export const BUILD_QUEUE = "semai-tuai-pipeline";
 export const JOB_RENDER_PDF = "render-pdf";
 export const JOB_BUILD_EPUB = "build-epub";
 export const JOB_IMPORT_EPUB = "import-epub";
+export const JOB_OCR = "ocr";
+export const OCR_ENGINES = ["turboocr", "paddleocr"] as const;
+export type OcrEngine = (typeof OCR_ENGINES)[number];
+export const OCR_ENGINE_LABELS: Record<OcrEngine, string> = { turboocr: "TurboOCR", paddleocr: "PaddleOCR" };
+export const ocrRequestSchema = z.object({ engine: z.enum(OCR_ENGINES) });
+export type OcrStatus = "queued" | "running" | "done" | "failed";
+export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+export * from "./cover";
 export const MAX_EPUB_BYTES = 100 * 1024 * 1024;
 
 export const CHAPTER_KINDS = ["front_matter", "chapter", "back_matter"] as const;
@@ -106,6 +114,7 @@ export const buildSnapshotSchema = z.object({
     }),
   ),
   assetIds: z.array(z.string()),
+  coverKey: z.string().nullable().default(null),
 });
 export type BuildSnapshot = z.infer<typeof buildSnapshotSchema>;
 
@@ -131,6 +140,9 @@ export interface SourceFileInfo {
   pageCount: number;
   status: SourceStatus;
   error: string | null;
+  ocrStatus: OcrStatus | null;
+  ocrPagesDone: number;
+  ocrError: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -182,6 +194,8 @@ export interface BookDetail extends BookSummary {
   pages: PageInfo[];
   chapters: ChapterSummary[];
   sourceFile: SourceFileInfo | null;
+  /** Uploaded cover; null means one is generated from the book details. */
+  coverUrl: string | null;
 }
 
 export interface AssetInfo {
@@ -283,7 +297,39 @@ export function formatDateTime(value: string | null | undefined): string {
   }).format(date);
 }
 
-export const SUBMISSION_STATUSES = ["pending", "approved", "rejected"] as const;
+/** Stateless collab messages. A client sends SAVE_REQUEST; the server announces every write. */
+/** A room that carries only who is in a chapter, never its text, so visitors may join it. */
+export const PRESENCE_PREFIX = "presence:";
+
+/** What the collab server publishes for each person; it sets `name` for accounts and `guest` itself. */
+export interface PresenceUser {
+  name: string;
+  color: string;
+  guest: boolean;
+}
+
+export const SAVE_REQUEST = "save";
+export type SaveMessage =
+  /** `snapshot` is the base64 Yjs snapshot that was written, so a client knows if it covers its own copy. */
+  { type: "saved"; snapshot: string; at: string } | { type: "save-failed" };
+
+export interface RevisionSummary {
+  id: string;
+  createdAt: string;
+  /** The last person typing when this version was saved, or the author of an approved proposal. */
+  author: string;
+  wordCount: number;
+  charsAdded: number;
+  charsDeleted: number;
+}
+
+export interface RevisionDiff {
+  /** The version saved before this one; empty for the first. */
+  before: string;
+  after: string;
+}
+
+export const SUBMISSION_STATUSES = ["draft", "pending", "approved", "rejected"] as const;
 export type SubmissionStatus = (typeof SUBMISSION_STATUSES)[number];
 
 export const MAX_GUEST_MARKDOWN = 200_000;
@@ -291,6 +337,8 @@ export const MAX_GUEST_MARKDOWN = 200_000;
 export const guestSubmissionSchema = z.object({
   /** Omitted when proposing a new chapter. */
   chapterId: z.uuid().optional(),
+  /** The server copy of the unsent work, replaced by this save or submission. */
+  draftId: z.uuid().optional(),
   baseRevisionId: z.uuid().optional(),
   newTitle: trimmedString(200).optional().default(""),
   guestName: trimmedString(80).optional().default(""),
@@ -340,6 +388,7 @@ export interface GuestBook {
   member: boolean;
   title: string;
   author: string;
+  language: string;
   sourceFile: SourceFileInfo | null;
   pages: PageInfo[];
   chapters: { id: string; title: string }[];
@@ -379,6 +428,30 @@ export interface CollectionBook {
   openForContributions: boolean;
   /** False for a book only signed-in people can see here. */
   published: boolean;
+  /** The viewer is signed in and can open the book. */
+  mine: boolean;
+}
+
+export interface FinishedBook {
+  id: string;
+  title: string;
+  subtitle: string;
+  author: string;
+  publisher: string;
+  description: string;
+  pageCount: number;
+  chapterCount: number;
+  wordCount: number;
+  updatedAt: string;
+  /** Display names of everyone who wrote or contributed. */
+  contributors: string[];
+  openForContributions: boolean;
+  coverUrl: string | null;
+  epub: {
+    url: string;
+    finishedAt: string | null;
+    size: number | null;
+  } | null;
   /** The viewer is signed in and can open the book. */
   mine: boolean;
 }

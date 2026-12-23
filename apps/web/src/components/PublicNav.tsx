@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { History, Inbox, Library, Users } from "lucide-react";
+import { BookOpenCheck, History, Inbox, Library, MessageSquare, Users } from "lucide-react";
 import { authClient } from "../lib/auth-client";
 import { useReviews } from "../lib/queries";
 import { cn } from "../lib/utils";
@@ -16,11 +16,17 @@ export function PublicNav({ compact = false, className }: { compact?: boolean; c
       <Link to="/koleksi" title="Koleksi" className={link}>
         <Library className="h-4 w-4" /> <span className={label}>Koleksi</span>
       </Link>
+      <Link to="/hasil-kerja" title="Hasil Kerja" className={link}>
+        <BookOpenCheck className="h-4 w-4" /> <span className={label}>Hasil Kerja</span>
+      </Link>
       <Link to="/riwayat" search={{}} title="Riwayat perubahan" className={link}>
         <History className="h-4 w-4" /> <span className={label}>Riwayat</span>
       </Link>
       <Link to="/peringkat" title="Daftar Kontributor" className={link}>
         <Users className="h-4 w-4" /> <span className={label}>Daftar Kontributor</span>
+      </Link>
+      <Link to="/masukan" title="Masukan" className={link}>
+        <MessageSquare className="h-4 w-4" /> <span className={label}>Masukan</span>
       </Link>
       {reviews?.canReview ? (
         <Link to="/tinjauan" title={`Tinjauan: ${waiting} menunggu`} className={link}>

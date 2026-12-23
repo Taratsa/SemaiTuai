@@ -2,9 +2,10 @@ import type { ReactNode } from "react";
 import { assetIdFromSrc } from "@semai-tuai/shared";
 import Image from "@tiptap/extension-image";
 import { NodeViewWrapper, ReactNodeViewRenderer, useEditorState, type Editor, type NodeViewProps } from "@tiptap/react";
-import { ArrowLeft, Asterisk, Bold, BookmarkPlus, ChevronLeft, ChevronRight, CircleHelp, Code2, Italic, Link2, List, ListOrdered, Minus, Quote, Redo2, Undo2, Unlink2, X } from "lucide-react";
+import { Asterisk, Bold, BookmarkPlus, ChevronLeft, ChevronRight, CircleHelp, Code2, Italic, Link2, List, ListOrdered, Minus, Quote, Redo2, Undo2, X } from "lucide-react";
 import { useTextPage, type PageFollow } from "../lib/follow-page";
 import { cn } from "../lib/utils";
+import { SpellcheckControl } from "./SpellcheckControl";
 
 /** Image node that resolves `asset://<id>` sources through the caller's URL builder. */
 export function createAssetImage(assetUrl: (assetId: string) => string) {
@@ -73,14 +74,14 @@ const HELP = [
   ["Teks biasa", "pilih di menu gaya", "Ctrl+Alt+0"],
   ["Tebal", "**kata**", "Ctrl+B"],
   ["Miring", "*kata*", "Ctrl+I"],
-  ["Catatan akhir", "tombol Catatan", ""],
+  ["Catatan kaki", "tombol Catatan kaki", ""],
   ["Daftar", "ketik - atau 1. lalu spasi", ""],
   ["Kutipan", "ketik > lalu spasi", ""],
   ["Garis pemisah", "ketik ---", ""],
   ["Urungkan", "", "Ctrl+Z"],
 ];
 
-export function EditorToolbar({ editor }: { editor: Editor }) {
+export function EditorToolbar({ editor, language }: { editor: Editor; language?: string }) {
   const state = useEditorState({
     editor,
     selector: ({ editor: instance }) => ({
@@ -136,11 +137,11 @@ export function EditorToolbar({ editor }: { editor: Editor }) {
       </ToolButton>
       <button
         type="button"
-        title="Tambah catatan akhir di posisi kursor"
+        title="Tambah catatan kaki di posisi kursor"
         onClick={() => editor.chain().insertContent({ type: "footnote", attrs: { text: "" } }).run()}
         className="flex h-8 items-center gap-1 rounded-md px-1.5 text-[0.76rem] font-medium text-ink-soft hover:bg-paper hover:text-ink"
       >
-        <Asterisk className="h-4 w-4" /> Catatan
+        <Asterisk className="h-4 w-4" /> Catatan kaki
       </button>
       <span className="mx-1 h-5 w-px bg-line" />
       <ToolButton title="Daftar berpoin" active={state.bulletList} onClick={() => editor.chain().focus().toggleBulletList().run()}>
@@ -165,32 +166,34 @@ export function EditorToolbar({ editor }: { editor: Editor }) {
       <ToolButton title="Ulangi (Ctrl+Shift+Z)" disabled={!state.canRedo} onClick={() => editor.chain().focus().redo().run()}>
         <Redo2 className="h-4 w-4" />
       </ToolButton>
-      <details className="relative ml-auto">
-        <summary className="flex h-8 cursor-pointer list-none items-center gap-1 rounded-md px-2 text-[0.76rem] font-medium text-ink-soft hover:bg-paper">
-          <CircleHelp className="h-4 w-4" /> Bantuan
-        </summary>
-        <div className="absolute right-0 z-20 mt-1 w-80 rounded-xl border border-line bg-surface p-3 text-[0.76rem] shadow-lg">
-          <table className="w-full">
-            <caption className="sr-only">Pintasan penyuntingan</caption>
-            <tbody>
-              {HELP.map(([what, type, keys]) => (
-                <tr key={what}>
-                  <th scope="row" className="py-1 pr-2 text-left font-medium text-ink">{what}</th>
-                  <td className="py-1 pr-2 text-ink-soft">{type}</td>
-                  <td className="py-1 text-right font-mono text-[0.68rem] text-muted">{keys}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </details>
+      <div className="ml-auto flex items-center gap-1">
+        {language ? <SpellcheckControl editor={editor} language={language} /> : null}
+        <details className="relative">
+          <summary className="flex h-8 cursor-pointer list-none items-center gap-1 rounded-md px-2 text-[0.76rem] font-medium text-ink-soft hover:bg-paper">
+            <CircleHelp className="h-4 w-4" /> Bantuan
+          </summary>
+          <div className="absolute right-0 z-20 mt-1 w-80 rounded-xl border border-line bg-surface p-3 text-[0.76rem] shadow-lg">
+            <table className="w-full">
+              <caption className="sr-only">Pintasan penyuntingan</caption>
+              <tbody>
+                {HELP.map(([what, type, keys]) => (
+                  <tr key={what}>
+                    <th scope="row" className="py-1 pr-2 text-left font-medium text-ink">{what}</th>
+                    <td className="py-1 pr-2 text-ink-soft">{type}</td>
+                    <td className="py-1 text-right font-mono text-[0.68rem] text-muted">{keys}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      </div>
     </div>
   );
 }
 
 /**
- * The text's own page position. It differs from the scan page on the left whenever
- * the reader scrolls the text or unlinks the two.
+ * The text's own page position, independent of the scan page on the left.
  */
 export function PageBar({ editor, chapterId, activePage, pageCount, follow }: {
   editor: Editor;
@@ -202,47 +205,28 @@ export function PageBar({ editor, chapterId, activePage, pageCount, follow }: {
 }) {
   const found = useTextPage(editor, chapterId, follow.map);
   if (pageCount === 0) return null;
-  const textPage = found ?? activePage;
-  const goTo = (page: number) => {
-    follow.jump(page);
-    if (follow.linked) follow.showScan(page);
-  };
   const arrow = "flex h-8 w-8 items-center justify-center rounded-md border border-line bg-surface text-ink hover:bg-paper disabled:pointer-events-none disabled:opacity-35";
   const pill = "inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-[0.74rem] font-medium";
   return (
     <div className="flex flex-wrap items-center gap-2 border-b border-line bg-paper/70 px-3 py-1.5">
       <span className="text-[0.72rem] font-semibold tracking-wide text-muted uppercase">Teks</span>
-      <button type="button" className={arrow} aria-label="Teks halaman sebelumnya" disabled={textPage <= 1} onClick={() => goTo(textPage - 1)}>
+      <button type="button" className={arrow} aria-label="Teks halaman sebelumnya" disabled={found === null || found <= 1} onClick={() => follow.jump(found! - 1)}>
         <ChevronLeft className="h-3.5 w-3.5" />
       </button>
       <select
         aria-label="Halaman teks"
-        value={textPage}
-        onChange={(event) => goTo(Number(event.target.value))}
+        value={found ?? ""}
+        onChange={(event) => follow.jump(Number(event.target.value))}
         className="h-8 rounded-md border border-line-strong bg-surface px-2 text-[0.78rem] text-ink"
       >
+        {found === null ? <option value="" disabled>Hal. —</option> : null}
         {Array.from({ length: pageCount }, (_, index) => (
           <option key={index} value={index + 1}>Hal. {index + 1}</option>
         ))}
       </select>
-      <button type="button" className={arrow} aria-label="Teks halaman berikutnya" disabled={textPage >= pageCount} onClick={() => goTo(textPage + 1)}>
+      <button type="button" className={arrow} aria-label="Teks halaman berikutnya" disabled={found === null || found >= pageCount} onClick={() => follow.jump(found! + 1)}>
         <ChevronRight className="h-3.5 w-3.5" />
       </button>
-      <button
-        type="button"
-        aria-pressed={follow.linked}
-        title={follow.linked ? "Teks mengikuti saat halaman pindaian diganti. Klik untuk melepas." : "Teks dan pindaian bergerak sendiri-sendiri. Klik untuk menautkan."}
-        onClick={() => follow.setLinked(!follow.linked)}
-        className={cn(pill, follow.linked ? "border-moss/30 bg-moss-soft text-moss" : "border-line bg-surface text-ink-soft")}
-      >
-        {follow.linked ? <Link2 className="h-3.5 w-3.5" /> : <Unlink2 className="h-3.5 w-3.5" />}
-        {follow.linked ? "Tertaut" : "Terpisah"}
-      </button>
-      {found !== null && found !== activePage ? (
-        <button type="button" onClick={() => follow.showScan(found)} className={cn(pill, "border-amber/30 bg-amber-soft text-ink")}>
-          <ArrowLeft className="h-3.5 w-3.5" /> Pindaian di hal. {activePage}: samakan
-        </button>
-      ) : null}
       {follow.missing ? <span role="status" className="text-[0.72rem] text-muted">Teks halaman itu tidak ditemukan</span> : null}
       {editor.isEditable ? (
         <button
@@ -258,7 +242,7 @@ export function PageBar({ editor, chapterId, activePage, pageCount, follow }: {
   );
 }
 
-/** The chapter's endnotes, numbered in reading order; edits go straight into the shared manuscript. */
+/** The chapter's footnotes, numbered in reading order; edits go straight into the shared manuscript. */
 export function NotesPanel({ editor }: { editor: Editor }) {
   const notes = useEditorState({
     editor,
@@ -279,7 +263,7 @@ export function NotesPanel({ editor }: { editor: Editor }) {
 
   return (
     <details open className="shrink-0 border-t border-line bg-paper/70">
-      <summary className="cursor-pointer px-4 py-1.5 text-[0.76rem] font-medium text-ink">Catatan akhir ({notes.length})</summary>
+      <summary className="cursor-pointer px-4 py-1.5 text-[0.76rem] font-medium text-ink">Catatan kaki ({notes.length})</summary>
       <ol className="max-h-52 space-y-1.5 overflow-y-auto px-4 pb-3">
         {notes.map((note, index) => (
           <li key={index} className="flex items-start gap-2">

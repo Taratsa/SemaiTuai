@@ -14,7 +14,7 @@ import {
 import { canEditBook, toRole } from "@semai-tuai/shared/permissions";
 import { getStorage } from "@semai-tuai/storage";
 import { diff3Merge } from "node-diff3";
-import { and, asc, count, desc, eq, inArray, max } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, max, isNull, lt } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { requireBookAccess, requireUser } from "../access";
@@ -59,12 +59,13 @@ async function requireScope(c: Context): Promise<Scope> {
 
 // Per-address brake on anonymous proposals. One API process, so memory is enough.
 const recent = new Map<string, number[]>();
-function limitByAddress(c: Context): void {
+function limitByAddress(c: Context, kind: "submission" | "draft" = "submission"): void {
   const address = c.req.header("cf-connecting-ip") ?? c.req.header("x-forwarded-for") ?? "local";
   const now = Date.now();
-  const hits = (recent.get(address) ?? []).filter((time) => now - time < 3_600_000);
-  if (hits.length >= 10) throw new HttpError(429, "Terlalu banyak kiriman. Coba lagi nanti.");
-  recent.set(address, [...hits, now]);
+  const key = `${kind}:${address}`;
+  const hits = (recent.get(key) ?? []).filter((time) => now - time < 3_600_000);
+  if (hits.length >= (kind === "draft" ? 30 : 10)) throw new HttpError(429, "Terlalu banyak kiriman. Coba lagi nanti.");
+  recent.set(key, [...hits, now]);
 }
 
 async function requireBookChapter(bookId: string, chapterId: string) {
@@ -118,6 +119,7 @@ guestRoutes.get("/guest/:token", async (c) => {
     member: scope.member !== null,
     title: book.title,
     author: book.author,
+    language: book.language,
     sourceFile: source ? serializeSourceFile(source) : null,
     pages: pages.map(({ pageNumber, width, height }) => ({ pageNumber, width, height })),
     chapters: list,
@@ -173,6 +175,90 @@ const submissionLimit = bodyLimit({
   },
 });
 
+/** Markdown from outside: book figures and web links only, in the canonical spelling. */
+async function acceptMarkdown(bookId: string, input: string): Promise<string> {
+  const json = markdownToJson(input);
+  const check = checkUntrustedContent(json);
+  if (check.problem) throw new HttpError(422, check.problem);
+  if (check.assetIds.length > 0) {
+    const owned = await db
+      .select({ id: assets.id })
+      .from(assets)
+      .where(and(eq(assets.bookId, bookId), inArray(assets.id, check.assetIds)));
+    if (owned.length !== check.assetIds.length) throw new HttpError(422, "Gambar harus berupa figur dari buku ini");
+  }
+  const markdown = jsonToMarkdown(json);
+  return markdown;
+}
+
+const MAX_DRAFTS_PER_BOOK = 50;
+const DRAFT_LIFETIME_MS = 30 * 24 * 3_600_000;
+
+/** A draft can only be changed by whoever holds its id, in the same book and account. */
+function ownDraft(scope: Scope, id: string) {
+  return and(
+    eq(guestSubmissions.id, id),
+    eq(guestSubmissions.bookId, scope.bookId),
+    eq(guestSubmissions.status, "draft"),
+    scope.member ? eq(guestSubmissions.userId, scope.member.id) : isNull(guestSubmissions.userId),
+  );
+}
+
+/** Unsent work, copied to the server so editors can see it. It cannot be approved. */
+guestRoutes.post("/guest/:token/drafts", submissionLimit, async (c) => {
+  const scope = await requireScope(c);
+  const input = await readJson(c, guestSubmissionSchema);
+  let base: string | null = null;
+  if (input.chapterId) {
+    await requireBookChapter(scope.bookId, input.chapterId);
+    const [revision] = await db
+      .select({ markdown: chapterRevisions.markdown })
+      .from(chapterRevisions)
+      .where(and(eq(chapterRevisions.id, input.baseRevisionId ?? "00000000-0000-4000-8000-000000000000"), eq(chapterRevisions.chapterId, input.chapterId)))
+      .limit(1);
+    if (!revision) throw new HttpError(409, "Muat ulang bab sebelum menyimpan");
+    base = revision.markdown;
+  }
+  const markdown = await acceptMarkdown(scope.bookId, input.markdown);
+  // Back to the original text: there is nothing to show.
+  if (base !== null && markdown === normalize(base)) {
+    if (input.draftId) await db.delete(guestSubmissions).where(ownDraft(scope, input.draftId));
+    return c.json({ id: null });
+  }
+
+  const values = {
+    chapterId: input.chapterId ?? null,
+    newTitle: input.chapterId ? "" : input.newTitle || "Tanpa judul",
+    baseRevisionId: input.chapterId ? input.baseRevisionId : null,
+    guestName: scope.member?.name ?? (input.guestName || "Tamu tanpa nama"),
+    note: input.note,
+    markdown,
+    createdAt: new Date(),
+  };
+  if (input.draftId) {
+    const [updated] = await db.update(guestSubmissions).set(values).where(ownDraft(scope, input.draftId)).returning({ id: guestSubmissions.id });
+    if (updated) return c.json({ id: updated.id });
+  }
+
+  if (!scope.member) limitByAddress(c, "draft");
+  const drafts = and(eq(guestSubmissions.bookId, scope.bookId), eq(guestSubmissions.status, "draft"));
+  await db.delete(guestSubmissions).where(and(drafts, lt(guestSubmissions.createdAt, new Date(Date.now() - DRAFT_LIFETIME_MS))));
+  const [open] = await db.select({ total: count() }).from(guestSubmissions).where(drafts);
+  if ((open?.total ?? 0) >= MAX_DRAFTS_PER_BOOK) throw new HttpError(429, "Terlalu banyak draf untuk buku ini");
+  const [row] = await db
+    .insert(guestSubmissions)
+    .values({ ...values, bookId: scope.bookId, userId: scope.member?.id ?? null, status: "draft" })
+    .returning({ id: guestSubmissions.id });
+  if (!row) throw new HttpError(500, "Draf gagal disimpan");
+  return c.json({ id: row.id }, 201);
+});
+
+guestRoutes.delete("/guest/:token/drafts/:draftId", async (c) => {
+  const scope = await requireScope(c);
+  await db.delete(guestSubmissions).where(ownDraft(scope, requireUuidParam(c, "draftId")));
+  return c.json({ ok: true });
+});
+
 guestRoutes.post("/guest/:token/submissions", submissionLimit, async (c) => {
   const scope = await requireScope(c);
   const input = await readJson(c, guestSubmissionSchema);
@@ -193,17 +279,7 @@ guestRoutes.post("/guest/:token/submissions", submissionLimit, async (c) => {
     throw new HttpError(400, "Beri judul untuk bab baru");
   }
 
-  const json = markdownToJson(input.markdown);
-  const check = checkUntrustedContent(json);
-  if (check.problem) throw new HttpError(422, check.problem);
-  if (check.assetIds.length > 0) {
-    const owned = await db
-      .select({ id: assets.id })
-      .from(assets)
-      .where(and(eq(assets.bookId, scope.bookId), inArray(assets.id, check.assetIds)));
-    if (owned.length !== check.assetIds.length) throw new HttpError(422, "Gambar harus berupa figur dari buku ini");
-  }
-  const markdown = jsonToMarkdown(json);
+  const markdown = await acceptMarkdown(scope.bookId, input.markdown);
   if (input.chapterId && markdown === normalize(base)) throw new HttpError(422, "Anda belum mengubah apa pun");
 
   if (!scope.member) limitByAddress(c);
@@ -215,6 +291,7 @@ guestRoutes.post("/guest/:token/submissions", submissionLimit, async (c) => {
     throw new HttpError(429, "Terlalu banyak usulan menunggu tinjauan. Coba lagi nanti.");
   }
 
+  if (input.draftId) await db.delete(guestSubmissions).where(ownDraft(scope, input.draftId));
   const [row] = await db
     .insert(guestSubmissions)
     .values({

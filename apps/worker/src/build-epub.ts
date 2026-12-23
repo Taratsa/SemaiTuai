@@ -7,10 +7,11 @@ import {
   chapterRevisions,
   db,
 } from "@semai-tuai/db";
-import { buildSnapshotSchema, type BuildSnapshot } from "@semai-tuai/shared";
+import { buildSnapshotSchema, coverSvg, type BuildSnapshot } from "@semai-tuai/shared";
 import { getStorage } from "@semai-tuai/storage";
 import type { Job } from "bullmq";
 import { eq, inArray } from "drizzle-orm";
+import sharp from "sharp";
 import { stringify } from "yaml";
 import { workerConfig } from "./config";
 import { runCommand, tailOutput } from "./tools";
@@ -87,8 +88,9 @@ function extensionForMime(mimeType: string): string {
 }
 
 function ensureChapterHeading(markdown: string, title: string): string {
-  const trimmed = markdown.replace(/^\uFEFF/, "").trimStart();
-  if (/^#\s+\S/.test(trimmed)) return markdown;
+  const trimmed = markdown.replace(/^\uFEFF|<!--[\s\S]*?-->/g, "").trimStart();
+  // Spaces only: `\s` would cross the newline and count the next paragraph as a bare `#`'s title.
+  if (/^#[ \t]+\S/.test(trimmed)) return markdown;
   return `# ${title}\n\n${markdown}`;
 }
 
@@ -180,9 +182,14 @@ export async function processBuildEpub(job: Job): Promise<{ artifactSize: number
     await writeFile(path.join(workDir, "metadata.yaml"), stringify(metadata), "utf8");
     await writeFile(path.join(workDir, "epub.css"), EPUB_CSS, "utf8");
 
+    const coverPath = path.join(workDir, "cover.jpg");
+    // JPEG inside the EPUB: many e-readers cannot show a WebP cover.
+    const coverSource = snapshot.coverKey ? storage.absolutePath(snapshot.coverKey) : Buffer.from(coverSvg(snapshot));
+    await sharp(coverSource).jpeg({ quality: 90 }).toFile(coverPath);
+
     const pandocArgs = [
       "--from=markdown+smart-superscript-yaml_metadata_block-pandoc_title_block-raw_attribute-raw_tex",
-      `--lua-filter=${path.join(import.meta.dir, "epub-filter.lua")}`,
+      `--lua-filter=${path.join(workerConfig.filterDir, "epub-filter.lua")}`,
       "--to=epub3",
       "--output=book.epub",
       "--toc",
@@ -190,6 +197,7 @@ export async function processBuildEpub(job: Job): Promise<{ artifactSize: number
       "--split-level=1",
       "--metadata-file=metadata.yaml",
       "--css=epub.css",
+      "--epub-cover-image=cover.jpg",
       "--resource-path=.",
       ...chapterFiles,
     ];

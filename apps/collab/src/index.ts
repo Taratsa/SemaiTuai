@@ -1,23 +1,39 @@
 import { timingSafeEqual } from "node:crypto";
-import { Hocuspocus } from "@hocuspocus/server";
+import { Hocuspocus, type Document } from "@hocuspocus/server";
 import { verifyCollabToken } from "@semai-tuai/auth/tokens";
 import { jsonToMarkdown, markdownToJson, replaceYDocMarkdown, yDocToMarkdown } from "@semai-tuai/editor-schema";
-import { chapterIdFromDocName, docNameForChapter } from "@semai-tuai/shared";
+import { chapterIdFromDocName, docNameForChapter, SAVE_REQUEST, type SaveMessage } from "@semai-tuai/shared";
 import type { Peer } from "crossws";
 import crossws from "crossws/adapters/bun";
 import * as Y from "yjs";
 import { z } from "zod";
 import { collabConfig } from "./config";
+import { authorizePresence, filterPresence, isPresenceDocument, releasePresence, type PresenceContext } from "./presence";
 import { authorizeChapter, loadDocument, persistDocument, type CollabContext } from "./persistence";
 
-const activeDocs = new Map<string, Y.Doc>();
+const activeDocs = new Map<string, Document>();
+
+/** Writes a chapter and tells everyone in it exactly which state was written. */
+async function store(document: Document, userId: string | null, submissionId: string | null = null): Promise<void> {
+  // Taken in the same tick as persistDocument reads the document.
+  const snapshot = Buffer.from(Y.encodeSnapshot(Y.snapshot(document))).toString("base64");
+  const announce = (message: SaveMessage) => document.broadcastStateless(JSON.stringify(message));
+  try {
+    const materialized = await persistDocument(document.name, document, userId, submissionId);
+    announce(materialized ? { type: "saved", snapshot, at: new Date().toISOString() } : { type: "save-failed" });
+  } catch (error) {
+    announce({ type: "save-failed" });
+    throw error;
+  }
+}
 
 const applyRequestSchema = z.object({
   chapterId: z.uuid(),
-  expected: z.string(),
+  /** Omitted to overwrite whatever the chapter says now (restoring a version). */
+  expected: z.string().optional(),
   markdown: z.string(),
   userId: z.string(),
-  submissionId: z.uuid(),
+  submissionId: z.uuid().optional(),
 });
 
 const hocuspocus = new Hocuspocus<CollabContext>({
@@ -26,22 +42,44 @@ const hocuspocus = new Hocuspocus<CollabContext>({
   maxDebounce: collabConfig.maxDebounce,
   timeout: 60000,
 
-  async onAuthenticate({ documentName, token, connectionConfig }) {
+  async onAuthenticate({ documentName, token, connectionConfig }): Promise<CollabContext> {
+    if (isPresenceDocument(documentName)) {
+      connectionConfig.readOnly = true;
+      const occupants: number = hocuspocus.documents.get(documentName)?.getConnectionsCount() ?? 0;
+      // A separate shape from CollabContext: these connections have no rights on any manuscript.
+      return (await authorizePresence(documentName, token, occupants)) as unknown as CollabContext;
+    }
     const payload = verifyCollabToken(token);
     if (!payload) throw new Error("Tidak diizinkan");
-    const context = await authorizeChapter(documentName, payload.sub);
-    connectionConfig.readOnly = context.readOnly;
-    return context;
+    return authorizeChapter(documentName, payload.sub);
+  },
+
+  async beforeHandleAwareness(data) {
+    if (isPresenceDocument(data.documentName) && data.context) filterPresence(data, data.context as unknown as PresenceContext);
+  },
+
+  async onDisconnect({ socketId, documentName }) {
+    releasePresence(socketId, documentName);
   },
 
   async onLoadDocument({ documentName, document }) {
+    if (isPresenceDocument(documentName)) return document;
     await loadDocument(documentName, document);
     activeDocs.set(documentName, document);
     return document;
   },
 
-  async onStoreDocument({ documentName, document, lastContext }) {
-    await persistDocument(documentName, document, lastContext?.userId ?? null);
+  async onStoreDocument({ document, lastContext }) {
+    if (isPresenceDocument(document.name)) return;
+    await store(document, lastContext?.userId ?? null);
+  },
+
+  async onStateless({ payload, document, documentName, connection }) {
+    if (payload !== SAVE_REQUEST || connection.readOnly) return;
+    // Running the pending write keeps the credit with whoever typed, not whoever pressed Save.
+    const pending = `onStoreDocument-${documentName}`;
+    if (hocuspocus.debouncer.isDebounced(pending)) await hocuspocus.debouncer.executeNow(pending);
+    else await store(document, (connection.context as CollabContext).userId);
   },
 
   async afterUnloadDocument({ documentName }) {
@@ -49,14 +87,14 @@ const hocuspocus = new Hocuspocus<CollabContext>({
   },
 });
 
-// Access is checked on connect; re-check so disabled accounts and changed roles lose open sessions too.
+// Access is checked on connect; re-check so disabled accounts and deleted chapters lose open sessions too.
 setInterval(async () => {
   for (const [documentName, document] of hocuspocus.documents) {
     for (const connection of document.getConnections()) {
       const context = connection.context as CollabContext;
       if (!context?.userId) continue;
       const fresh = await authorizeChapter(documentName, context.userId).catch(() => null);
-      if (!fresh || fresh.readOnly !== context.readOnly) {
+      if (!fresh) {
         connection.readOnly = true;
         connection.close({ code: 4403, reason: "Hak akses berubah" });
       }
@@ -126,15 +164,18 @@ async function handleApply(request: Request): Promise<Response> {
   const documentName = docNameForChapter(chapterId);
   const connection = await hocuspocus.openDirectConnection(documentName);
   try {
+    // What is about to be overwritten must be in the history, credited to whoever typed it.
+    const pending = `onStoreDocument-${documentName}`;
+    if (expected === undefined && hocuspocus.debouncer.isDebounced(pending)) await hocuspocus.debouncer.executeNow(pending);
     let applied = false;
     // Compare and write in one synchronous transaction, so no live edit can slip in between.
     await connection.transact((document) => {
-      if (jsonToMarkdown(markdownToJson(yDocToMarkdown(document))) !== expected) return;
+      if (expected !== undefined && jsonToMarkdown(markdownToJson(yDocToMarkdown(document))) !== expected) return;
       replaceYDocMarkdown(document, markdown);
       applied = true;
     });
     if (!applied) return Response.json({ error: "Chapter changed" }, { status: 409 });
-    if (connection.document) await persistDocument(documentName, connection.document, userId, submissionId);
+    if (connection.document) await store(connection.document, userId, submissionId);
     return Response.json({ ok: true });
   } finally {
     await connection.disconnect();
@@ -161,7 +202,10 @@ async function handleFlush(request: Request): Promise<Response> {
     const chapterId = chapterIdFromDocName(documentName);
     if (!chapterId || !wanted.has(chapterId)) continue;
     try {
-      await persistDocument(documentName, document, null);
+      // Run the pending write first: it knows who typed. The second write only surfaces failures.
+      const pending = `onStoreDocument-${documentName}`;
+      if (hocuspocus.debouncer.isDebounced(pending)) await hocuspocus.debouncer.executeNow(pending);
+      await store(document, null);
       flushed += 1;
     } catch (error) {
       const message = error instanceof Error ? error.message : "flush failed";

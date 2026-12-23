@@ -105,6 +105,28 @@ export async function processImportEpub(job: Job<ImportEpubJobData>): Promise<{ 
       return `asset://${id}`;
     };
 
+    // EPUB 3 marks the cover on the manifest item; EPUB 2 points to it from a <meta name="cover">.
+    const coverId = asList(metadata.meta).map(asNode).find((meta) => meta["@name"] === "cover")?.["@content"];
+    const coverItem =
+      [...manifest.values()].find((item) => String(item["@properties"] ?? "").split(" ").includes("cover-image")) ??
+      manifest.get(String(coverId));
+    const coverPath = coverItem ? resolveHref(opfPath, String(coverItem["@href"])) : null;
+    const coverData = coverPath ? files.get(coverPath) : undefined;
+    let coverKey: string | null = null;
+    if (coverData) {
+      const webp = await sharp(coverData)
+        .rotate()
+        .resize({ width: 1600, height: 2560, fit: "inside", withoutEnlargement: true })
+        .flatten({ background: "#ffffff" })
+        .webp({ quality: 90 })
+        .toBuffer()
+        .catch(() => null);
+      if (webp) {
+        coverKey = `covers/${bookId}/${crypto.randomUUID()}.webp`;
+        await storage.writeBytes(coverKey, webp);
+      }
+    }
+
     const parsed: { title: string; markdown: string }[] = [];
     for (const ref of asList(asNode(opf.spine).itemref)) {
       const item = manifest.get(String(asNode(ref)["@idref"]));
@@ -120,6 +142,15 @@ export async function processImportEpub(job: Job<ImportEpubJobData>): Promise<{ 
       new HTMLRewriter()
         .on("img", { element: (el) => void images.push({ src: el.getAttribute("src") ?? "", alt: el.getAttribute("alt") ?? "" }) })
         .transform(source);
+      // The cover page is already stored as the book cover; importing it too would print it twice.
+      if (
+        coverKey &&
+        images.length === 1 &&
+        resolveHref(documentPath, images[0]!.src) === coverPath &&
+        !source.replace(/<head\b[\s\S]*?<\/head>|<[^>]*>/gi, "").trim()
+      ) {
+        continue;
+      }
       const replacements = new Map<string, string>();
       for (const image of images) {
         const asset = await importImage(resolveHref(documentPath, image.src), image.alt);
@@ -139,7 +170,7 @@ export async function processImportEpub(job: Job<ImportEpubJobData>): Promise<{ 
       await writeFile(path.join(workDir, "chapter.html"), html, "utf8");
       const result = await runCommand(
         workerConfig.pandocBin,
-        ["--sandbox", "--from=html+epub_html_exts", "--to=gfm-raw_html", "--wrap=none", `--lua-filter=${path.join(import.meta.dir, "import-filter.lua")}`, "chapter.html"],
+        ["--sandbox", "--from=html+epub_html_exts", "--to=gfm-raw_html", "--wrap=none", `--lua-filter=${path.join(workerConfig.filterDir, "import-filter.lua")}`, "chapter.html"],
         { cwd: workDir, timeoutMs: workerConfig.toolTimeoutMs },
       );
       if (result.code !== 0) throw new Error(`Gagal mengonversi sebuah bab: ${tailOutput(result.stderr)}`);
@@ -162,6 +193,7 @@ export async function processImportEpub(job: Job<ImportEpubJobData>): Promise<{ 
         publisher: textOf(metadata.publisher).slice(0, 200),
         rights: textOf(metadata.rights).slice(0, 300),
         description: plainText(textOf(metadata.description)).slice(0, 4000),
+        coverKey,
         createdBy: userId,
         createdAt: now,
         updatedAt: now,
@@ -185,6 +217,7 @@ export async function processImportEpub(job: Job<ImportEpubJobData>): Promise<{ 
     return { bookId, chapters: parsed.length };
   } catch (error) {
     await storage.removePrefix(`assets/${bookId}`).catch(() => {});
+    await storage.removePrefix(`covers/${bookId}`).catch(() => {});
     throw error;
   } finally {
     await rm(workDir, { recursive: true, force: true }).catch(() => {});

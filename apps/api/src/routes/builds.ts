@@ -5,26 +5,13 @@ import { desc, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { requireBookAccess, requireUser } from "../access";
 import { flushCollabChapters } from "../collab-client";
+import { downloadFilename } from "../download";
 import { HttpError, requireUuidParam } from "../http";
 import { enqueueBuildEpub } from "../queue";
 import { serializeBuild, serializeBuildDetail } from "../serializers";
 
 const storage = getStorage();
 const ASSET_REF_RE = /asset:\/\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/gi;
-
-function downloadFilename(title: string): { ascii: string; encoded: string } {
-  const slug = title
-    .normalize("NFKD")
-    .replace(/[^\w\s-]/g, "")
-    .trim()
-    .replace(/\s+/g, "-")
-    .toLowerCase()
-    .slice(0, 80);
-  return {
-    ascii: `${slug || "buku"}.epub`,
-    encoded: encodeURIComponent(`${title}.epub`),
-  };
-}
 
 export const buildRoutes = new Hono();
 
@@ -82,6 +69,7 @@ buildRoutes.post("/books/:bookId/builds", async (c) => {
     description: book.description,
     chapters: snapshotChapters,
     assetIds: [...assetIds],
+    coverKey: book.coverKey,
   });
 
   const [build] = await db

@@ -1,15 +1,19 @@
-import { createRootRoute, createRoute, Outlet } from "@tanstack/react-router";
+import { createRootRoute, createRoute, lazyRouteComponent, Outlet } from "@tanstack/react-router";
 import { AuthPage } from "./pages/AuthPage";
-import { BuildReportPage } from "./pages/BuildReportPage";
-import { BookWorkspacePage } from "./pages/BookWorkspacePage";
-import { ChangelogPage } from "./pages/ChangelogPage";
-import { CollectionPage } from "./pages/CollectionPage";
 import { HomePage } from "./pages/HomePage";
-import { LeaderboardPage } from "./pages/LeaderboardPage";
-import { GuestPage } from "./pages/GuestPage";
-import { ReviewsPage } from "./pages/ReviewsPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
-import { SettingsPage } from "./pages/SettingsPage";
+
+// Each page is its own chunk; only the landing and login screens are in the first download.
+const BuildReportPage = lazyRouteComponent(() => import("./pages/BuildReportPage"), "BuildReportPage");
+const BookWorkspacePage = lazyRouteComponent(() => import("./pages/BookWorkspacePage"), "BookWorkspacePage");
+const ChangelogPage = lazyRouteComponent(() => import("./pages/ChangelogPage"), "ChangelogPage");
+const CollectionPage = lazyRouteComponent(() => import("./pages/CollectionPage"), "CollectionPage");
+const HasilKerjaPage = lazyRouteComponent(() => import("./pages/HasilKerjaPage"), "HasilKerjaPage");
+const LeaderboardPage = lazyRouteComponent(() => import("./pages/LeaderboardPage"), "LeaderboardPage");
+const MasukanPage = lazyRouteComponent(() => import("./pages/MasukanPage"), "MasukanPage");
+const GuestPage = lazyRouteComponent(() => import("./pages/GuestPage"), "GuestPage");
+const ReviewsPage = lazyRouteComponent(() => import("./pages/ReviewsPage"), "ReviewsPage");
+const SettingsPage = lazyRouteComponent(() => import("./pages/SettingsPage"), "SettingsPage");
 
 const rootRoute = createRootRoute({
   component: () => <Outlet />,
@@ -55,6 +59,18 @@ const collectionRoute = createRoute({
   component: CollectionPage,
 });
 
+const hasilKerjaRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/hasil-kerja",
+  component: HasilKerjaPage,
+});
+
+const masukanRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/masukan",
+  component: MasukanPage,
+});
+
 const reportRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/books/$bookId/builds/$buildId",
@@ -89,6 +105,8 @@ export const routeTree = rootRoute.addChildren([
   guestRoute,
   reportRoute,
   collectionRoute,
+  hasilKerjaRoute,
+  masukanRoute,
   leaderboardRoute,
   changelogRoute,
   settingsRoute,

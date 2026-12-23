@@ -99,7 +99,7 @@ function inlineReferenceNotes(markdown: string): string {
   return body.trimEnd().replace(/\[\^([^\]\s]+)\]/g, (all, id: string) => (notes.has(id) ? `^[${notes.get(id)}]` : all));
 }
 
-/** An endnote: stored where it is referenced, numbered by the reader and by Pandoc. */
+/** A footnote: stored where it is referenced, numbered by the reader and by Pandoc. */
 export const Footnote = Node.create({
   name: "footnote",
   group: "inline",

@@ -21,7 +21,8 @@ export function useBook(bookId: string) {
       const sourceBusy =
         book?.sourceFile?.status === "processing" || book?.sourceFile?.status === "uploaded";
       const buildBusy = book?.latestBuild?.status === "queued" || book?.latestBuild?.status === "running";
-      return sourceBusy || buildBusy ? 1500 : false;
+      const ocrBusy = book?.sourceFile?.ocrStatus === "queued" || book?.sourceFile?.ocrStatus === "running";
+      return sourceBusy || buildBusy || ocrBusy ? 1500 : false;
     },
   });
 }

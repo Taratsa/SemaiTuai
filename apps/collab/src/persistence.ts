@@ -16,7 +16,7 @@ import {
   yDocToMarkdown,
 } from "@semai-tuai/editor-schema";
 import { chapterIdFromDocName } from "@semai-tuai/shared";
-import { canEditBook, toRole } from "@semai-tuai/shared/permissions";
+import { toRole } from "@semai-tuai/shared/permissions";
 import { and, desc, eq, isNull, or } from "drizzle-orm";
 import * as Y from "yjs";
 
@@ -27,7 +27,6 @@ export interface CollabContext {
   role: string;
   chapterId: string;
   bookId: string;
-  readOnly: boolean;
 }
 
 export function chapterIdForDocument(documentName: string): string {
@@ -38,6 +37,7 @@ export function chapterIdForDocument(documentName: string): string {
   return chapterId;
 }
 
+/** Every active account may edit chapter text; adding, removing and publishing stay with editors (API). */
 export async function authorizeChapter(
   documentName: string,
   tokenUserId: string,
@@ -57,13 +57,11 @@ export async function authorizeChapter(
 
   if (!row) throw new Error("Akses ditolak");
   const role = toRole(row.role);
-  const readOnly = !canEditBook(role);
   return {
     userId: tokenUserId,
     role,
     chapterId: row.chapterId,
     bookId: row.bookId,
-    readOnly,
   };
 }
 
@@ -108,7 +106,7 @@ export async function persistDocument(
   document: Y.Doc,
   userId: string | null,
   submissionId: string | null = null,
-): Promise<void> {
+): Promise<boolean> {
   const chapterId = chapterIdForDocument(documentName);
   const state = Y.encodeStateAsUpdate(document);
   const now = new Date();
@@ -126,14 +124,6 @@ export async function persistDocument(
   const wordCount = markdown === null ? 0 : countWordsFromMarkdown(markdown);
 
   await db.transaction(async (tx) => {
-    await tx
-      .insert(chapterYjs)
-      .values({ chapterId, state, updatedAt: now })
-      .onConflictDoUpdate({
-        target: chapterYjs.chapterId,
-        set: { state, updatedAt: now },
-      });
-
     const [chapter] = await tx
       .select({
         currentRevisionId: chapters.currentRevisionId,
@@ -143,7 +133,16 @@ export async function persistDocument(
       .where(eq(chapters.id, chapterId))
       .limit(1)
       .for("update");
+    // Deleted while still open somewhere.
     if (!chapter) return;
+
+    await tx
+      .insert(chapterYjs)
+      .values({ chapterId, state, updatedAt: now })
+      .onConflictDoUpdate({
+        target: chapterYjs.chapterId,
+        set: { state, updatedAt: now },
+      });
 
     if (markdown === null || contentHash === null) {
       await tx
@@ -194,4 +193,6 @@ export async function persistDocument(
         .where(eq(chapters.id, chapterId));
     }
   });
+  // False when only the live state was kept and no Markdown revision could be made.
+  return markdown !== null;
 }

@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Liberation Sans", Arial, ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Liberation Sans", Arial, ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Semai Sans", Arial, ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Semai Sans", Arial, ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, monospace;
 
   --color-paper: #f3eee4;
@@ -126,6 +126,27 @@ button:disabled {
 
 .tb-editor-content > *:first-child {
   margin-top: 0;
+}
+
+/* Chapters stacked in one scroll are only as tall as their text. */
+.tb-editor-flow {
+  overflow-anchor: none;
+}
+
+/* The caret marks focus; the global ring would draw a box edge between chapters. */
+.tb-editor-flow .tb-editor-content:focus-visible {
+  outline: none !important;
+}
+
+.tb-editor-flow .tb-editor-content {
+  min-height: 0;
+  padding-bottom: 3rem;
+}
+
+.spellcheck-error {
+  text-decoration-line: underline;
+  text-decoration-style: wavy;
+  text-decoration-color: #c62828;
 }
 
 .tb-editor-content h1,
@@ -348,7 +369,12 @@ button:disabled {
   background: transparent;
 }
 
-/* Endnote markers, numbered in reading order like the panel and the EPUB. */
+/* Footnote markers, numbered in reading order like the panel and the EPUB. */
 .tb-editor-content { counter-reset: note; }
 .tb-note { counter-increment: note; cursor: default; padding: 0 0.15em; color: var(--color-accent-dark); font-weight: 600; }
 .tb-note::after { content: counter(note); }
+
+/* Scrolling pages reserve the scrollbar, so content does not jump sideways when a list arrives. */
+html:has([data-scroll-page]) {
+  scrollbar-gutter: stable;
+}

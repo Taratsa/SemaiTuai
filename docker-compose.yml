@@ -50,6 +50,10 @@ services:
       DATABASE_URL: postgres://semai_tuai:semai_tuai@postgres:5432/semai_tuai
       REDIS_URL: redis://redis:6379
       STORAGE_DIR: /data
+      TURBOOCR_URL: ${TURBOOCR_URL:-}
+      TURBOOCR_API_KEY: ${TURBOOCR_API_KEY:-}
+      PADDLEOCR_URL: ${PADDLEOCR_URL:-}
+      PADDLEOCR_API_KEY: ${PADDLEOCR_API_KEY:-}
       COLLAB_INTERNAL_URL: http://collab:3402
       MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:-524288000}
     volumes:

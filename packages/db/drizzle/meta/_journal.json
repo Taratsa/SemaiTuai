@@ -64,6 +64,13 @@
       "when": 1797954290170,
       "tag": "0008_typical_mentallo",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797955092704,
+      "tag": "0009_strong_metal_master",
+      "breakpoints": true
     }
   ]
 }

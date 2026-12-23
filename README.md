@@ -49,14 +49,15 @@ book has no page scans unless you upload a PDF to it.
 
 ## Approval and the public collection
 
-Only editors (and the superadmin) change a book directly. Contributors and guests send proposals that an editor
-approves; contributors' new books stay "pending" until approved. Everything waiting is listed on `/tinjauan`. A
+Every signed-in account edits chapter text live. Guests send proposals that an editor
+approves; contributors propose new chapters and books the same way; contributors' new books stay "pending" until approved. Everything waiting is listed on `/tinjauan`. A
 book can be opened to the public collection (`/koleksi`, off by default): anyone can then read it and its scans
 and propose changes under their name. Account requests: redaksi@taratsa.id.
 
 Publishing is per book and off by default (**Tamu** dialog). *Listed* books appear on `/koleksi` and in the
 public change log `/riwayat` with contributors' display names (never emails); *open* books can also be read and
-edited by proposal; *completed* moves a book to the finished section.
+edited by proposal; *completed* moves a book to the completed Ebook page `/hasil-kerja`, where its latest
+validated EPUB can be downloaded.
 
 ## Accounts and roles
 
@@ -64,8 +65,8 @@ There is no sign-up: the superadmin creates accounts under **Pengaturan → Akun
 server:
 
 ```bash
-docker compose exec api bun packages/auth/src/create-admin.ts you@example.com "Your Name"
-docker compose exec api bun packages/auth/src/create-admin.ts you@example.com --reset-2fa   # lost phone
+docker compose exec api create-admin you@example.com "Your Name"
+docker compose exec api create-admin you@example.com --reset-2fa   # lost phone
 ```
 
 Each account has one role, applied to every book. Every signed-in account can read all books and build EPUBs.
@@ -74,7 +75,7 @@ Each account has one role, applied to every book. Every signed-in account can re
 | --- | --- |
 | superadmin | everything an editor can, plus create accounts, change roles, set passwords, disable accounts |
 | editor | edit directly, approve or reject proposals, publish |
-| contributor | **propose** chapter changes, new chapters, new books and imports |
+| contributor | edit chapter text live; **propose** new chapters, new books and imports |
 
 **Settings** also has profile, password, signed-in devices, and two-factor sign-in (authenticator app plus
 backup codes).
@@ -109,7 +110,7 @@ needs its `package.json` added to the `manifests` stage.
 ```bash
 # .env must define BETTER_AUTH_SECRET and INTERNAL_SECRET (and APP_URL if not http://localhost:8480)
 docker compose up -d --build
-docker compose exec api bun packages/db/src/migrate.ts
+docker compose exec api migrate
 ```
 
 Caddy (the `web` build target) serves the SPA and proxies `/api` and `/collab` on one origin, so session cookies
@@ -118,6 +119,14 @@ cover both HTTP and WebSocket. The web port (default 8480) binds only on `127.0.
 the LAN. Sign-in is accepted from both; add a MagicDNS name through `EXTRA_ORIGINS` in `.env`. The dev
 servers follow the same rule: web on `127.0.0.1:5273` and `TAILSCALE_IP:5273` (set `TRUSTED_ORIGINS` to
 match), API and collab on loopback only. Back up the Postgres volume and the `semai-tuai_media` volume.
+
+## Remote OCR and covers
+
+Set `TURBOOCR_URL` and/or `PADDLEOCR_URL` (PaddleOCR serving with `/layout-parsing`) in `.env`, plus the matching
+`*_API_KEY` if the server needs a bearer token. Only a superadmin can start OCR, by hand, from the **OCR** button
+in the workspace; the result is added as new chapters and existing text is not changed.
+
+The EPUB cover is generated from the book details unless an editor uploads one under **Buat EPUB**.
 
 ## Public access (Cloudflare Tunnel)
 

@@ -5,8 +5,8 @@ import { countWordsFromMarkdown } from "@semai-tuai/editor-schema";
 import { canEditBook } from "@semai-tuai/shared/permissions";
 import { getStorage } from "@semai-tuai/storage";
 import { createBookSchema, createChapterSchema, updateBookSchema, updateChapterSchema } from "@semai-tuai/shared";
-import { books, chapterRevisions, chapters, db } from "@semai-tuai/db";
-import { eq, max } from "drizzle-orm";
+import { books, chapterRevisions, chapters, db, guestSubmissions } from "@semai-tuai/db";
+import { and, eq, max } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { requireBookAccess, requireChapterAccess, requireUser } from "../access";
@@ -189,6 +189,23 @@ bookRoutes.patch("/chapters/:chapterId", async (c) => {
   return c.json({ chapter: serializeChapter(row.chapter, row.wordCount) });
 });
 
+/** Removes the chapter with its saved versions; there is no undo. */
+bookRoutes.delete("/chapters/:chapterId", async (c) => {
+  const { user, chapter } = await requireChapterAccess(c, requireUuidParam(c, "chapterId"), "edit");
+  const [pending] = await db
+    .select({ id: guestSubmissions.id })
+    .from(guestSubmissions)
+    .where(and(eq(guestSubmissions.chapterId, chapter.id), eq(guestSubmissions.status, "pending")))
+    .limit(1);
+  if (pending) throw new HttpError(409, "Bab ini punya usulan yang menunggu tinjauan. Setujui atau tolak dulu.");
+  await db.transaction(async (tx) => {
+    await tx.delete(chapters).where(eq(chapters.id, chapter.id));
+    await tx.update(books).set({ updatedAt: new Date() }).where(eq(books.id, chapter.bookId));
+  });
+  await logActivity(chapter.bookId, user.id, "delete_chapter", chapter.title);
+  return c.json({ ok: true });
+});
+
 bookRoutes.get("/books/:bookId/page-map", async (c) => {
   const bookId = requireUuidParam(c, "bookId");
   await requireBookAccess(c, bookId, "view");
@@ -208,7 +225,7 @@ bookRoutes.delete("/books/:bookId", async (c) => {
   if (book.status !== "pending") throw new HttpError(409, "Hanya buku usulan yang dapat ditolak");
   await db.delete(books).where(eq(books.id, book.id));
   const storage = getStorage();
-  for (const prefix of ["pdfs", "pages", "thumbs", "assets", "builds"]) {
+  for (const prefix of ["pdfs", "pages", "thumbs", "assets", "builds", "covers"]) {
     await storage.removePrefix(`${prefix}/${book.id}`).catch(() => {});
   }
   return c.json({ ok: true });

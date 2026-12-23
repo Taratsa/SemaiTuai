@@ -62,6 +62,9 @@ export function serializeSourceFile(row: typeof sourceFiles.$inferSelect): Sourc
     pageCount: row.pageCount,
     status: toSourceStatus(row.status),
     error: row.error,
+    ocrStatus: row.ocrStatus as SourceFileInfo["ocrStatus"],
+    ocrPagesDone: row.ocrPagesDone,
+    ocrError: row.ocrError,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };

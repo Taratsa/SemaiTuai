@@ -1,3 +1,4 @@
+import path from "node:path";
 import type { BookDetail, BookSummary, BuildSummary, PageInfo } from "@semai-tuai/shared";
 import {
   books,
@@ -148,5 +149,6 @@ export async function getBookDetail(book: BookRow, role: string): Promise<BookDe
     pages,
     chapters: chapterSummaries,
     sourceFile: source,
+    coverUrl: book.coverKey ? `/api/books/${book.id}/cover?v=${path.basename(book.coverKey, ".webp")}` : null,
   };
 }

@@ -43,6 +43,8 @@ export const books = pgTable(
     /** Shown on the public collection and change log pages. */
     publicListed: boolean("public_listed").notNull().default(false),
     completed: boolean("completed").notNull().default(false),
+    /** Uploaded cover; null means one is generated at build time. */
+    coverKey: text("cover_key"),
     createdBy: text("created_by")
       .notNull()
       .references(() => user.id),
@@ -66,6 +68,9 @@ export const sourceFiles = pgTable(
     pageCount: integer("page_count").notNull().default(0),
     status: text("status").notNull().default("uploaded"),
     error: text("error"),
+    ocrStatus: text("ocr_status"),
+    ocrPagesDone: integer("ocr_pages_done").notNull().default(0),
+    ocrError: text("ocr_error"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

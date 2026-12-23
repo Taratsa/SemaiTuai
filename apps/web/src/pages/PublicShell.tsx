@@ -11,7 +11,7 @@ export function PublicShell({ title, intro, children }: { title: string; intro: 
   useDocumentTitle(`${title} — semai-tuai`);
   const { data: session } = authClient.useSession();
   return (
-    <div className="paper-grain min-h-dvh">
+    <div data-scroll-page className="paper-grain min-h-dvh">
       <SkipLink />
       <header className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-5 py-5 sm:px-8">
         <Brand />

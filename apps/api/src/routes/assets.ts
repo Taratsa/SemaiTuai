@@ -1,10 +1,11 @@
 import { logActivity } from "../activity";
 import type { AssetInfo, CropFigureResponse } from "@semai-tuai/shared";
-import { cropFigureSchema } from "@semai-tuai/shared";
+import { cropFigureSchema, MAX_IMAGE_BYTES } from "@semai-tuai/shared";
 import { assets, db, sourcePages } from "@semai-tuai/db";
 import { getStorage } from "@semai-tuai/storage";
 import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import sharp from "sharp";
 import { requireBookAccess, requireUser } from "../access";
 import { HttpError, readJson, requireUuidParam } from "../http";
@@ -83,6 +84,36 @@ assetRoutes.post("/books/:bookId/assets/crop", async (c) => {
   const response: CropFigureResponse = { asset: serializeAsset(row) };
   return c.json(response, 201);
 });
+
+assetRoutes.post(
+  "/books/:bookId/assets",
+  bodyLimit({ maxSize: MAX_IMAGE_BYTES, onError: (c) => c.json({ error: "Gambar maksimal 10 MB" }, 413) }),
+  async (c) => {
+    const bookId = requireUuidParam(c, "bookId");
+    const { user } = await requireBookAccess(c, bookId, "edit");
+    let image: { data: Buffer; info: { width: number; height: number } };
+    try {
+      image = await sharp(Buffer.from(await c.req.arrayBuffer()))
+        .rotate()
+        .resize({ width: 2400, height: 2400, fit: "inside", withoutEnlargement: true })
+        .webp({ quality: 90 })
+        .toBuffer({ resolveWithObject: true });
+    } catch {
+      throw new HttpError(415, "Berkas itu bukan gambar yang dapat dibaca");
+    }
+    const assetId = crypto.randomUUID();
+    const storageKey = `assets/${bookId}/${assetId}.webp`;
+    await storage.writeBytes(storageKey, image.data);
+    const [row] = await db
+      .insert(assets)
+      .values({ id: assetId, bookId, storageKey, mimeType: "image/webp", width: image.info.width, height: image.info.height })
+      .returning();
+    if (!row) throw new HttpError(500, "Gagal menyimpan gambar");
+    await logActivity(bookId, user.id, "add_image");
+    const response: CropFigureResponse = { asset: serializeAsset(row) };
+    return c.json(response, 201);
+  },
+);
 
 assetRoutes.get("/assets/:assetId/content", async (c) => {
   const assetId = requireUuidParam(c, "assetId");

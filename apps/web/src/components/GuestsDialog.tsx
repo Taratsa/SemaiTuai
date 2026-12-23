@@ -2,17 +2,18 @@ import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { SubmissionReview, SubmissionStatus, SubmissionSummary } from "@semai-tuai/shared";
 import { formatDateTime } from "@semai-tuai/shared";
-import { diffLines } from "diff";
 import { Check, LoaderCircle, X } from "lucide-react";
 import { toast } from "sonner";
 import { apiFetch } from "../lib/api";
 import { cn, readErrorMessage } from "../lib/utils";
 import { Button } from "./Button";
+import { DiffView } from "./DiffView";
 import { Modal } from "./Modal";
 
 const INPUT = "h-9 rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink focus:border-accent focus:outline-none";
 
 const STATUS_LABELS: Record<SubmissionStatus, string> = {
+  draft: "Draf, belum dikirim",
   pending: "Menunggu tinjauan",
   approved: "Disetujui",
   rejected: "Ditolak",
@@ -27,7 +28,7 @@ export function submissionsQuery(bookId: string, enabled: boolean) {
   };
 }
 
-export function Review({ id, onDone }: { id: string; onDone: () => void }) {
+export function Review({ id, onDone, readOnly = false }: { id: string; onDone: () => void; readOnly?: boolean }) {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const review = useQuery({
@@ -66,28 +67,24 @@ export function Review({ id, onDone }: { id: string; onDone: () => void }) {
 
   return (
     <div className="space-y-2 border-t border-line p-3">
-      {conflict ? (
+      {conflict && !readOnly ? (
         <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[0.78rem] text-red-800">
           Bab ini diubah di bagian yang sama setelah tamu mulai menyunting. Menyetujui akan mengganti seluruh bab dengan
           versi tamu; baris merah di bawah akan hilang.
         </p>
       ) : null}
-      <pre aria-label="Perubahan" className="max-h-72 overflow-auto rounded-lg border border-line bg-paper p-3 font-mono text-[0.72rem] leading-relaxed whitespace-pre-wrap">
-        {diffLines(`${current}\n`, `${result}\n`).map((part, index) => (
-          <span key={index} className={cn("block", part.added && "bg-moss-soft text-moss", part.removed && "bg-red-50 text-red-800 line-through", !part.added && !part.removed && "text-muted")}>
-            {part.value.replace(/\n$/, "")}
-          </span>
-        ))}
-      </pre>
-      <div className="flex flex-wrap gap-2">
-        <input aria-label="Alasan penolakan" placeholder="Alasan, jika ditolak (opsional)" value={note} maxLength={1000} onChange={(event) => setNote(event.target.value)} className={cn(INPUT, "min-w-40 flex-1")} />
-        <Button variant="outline" size="sm" disabled={busy} onClick={() => void decide("reject")}>
-          <X className="h-3.5 w-3.5" /> Tolak
-        </Button>
-        <Button size="sm" disabled={busy} onClick={() => void decide("approve")}>
-          <Check className="h-3.5 w-3.5" /> Setujui
-        </Button>
-      </div>
+      <DiffView before={current} after={result} className="max-h-72" />
+      {readOnly ? null : (
+        <div className="flex flex-wrap gap-2">
+          <input aria-label="Alasan penolakan" placeholder="Alasan, jika ditolak (opsional)" value={note} maxLength={1000} onChange={(event) => setNote(event.target.value)} className={cn(INPUT, "min-w-40 flex-1")} />
+          <Button variant="outline" size="sm" disabled={busy} onClick={() => void decide("reject")}>
+            <X className="h-3.5 w-3.5" /> Tolak
+          </Button>
+          <Button size="sm" disabled={busy} onClick={() => void decide("approve")}>
+            <Check className="h-3.5 w-3.5" /> Setujui
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
@@ -117,7 +114,7 @@ export function GuestsDialog({ open, onClose, bookId, publicContrib, publicListe
           {[
             { key: "listed", on: publicListed, title: "Tampilkan di halaman publik", hint: "Judul, kemajuan, dan riwayat perubahan beserta nama muncul di /koleksi dan /riwayat." },
             { key: "open", on: publicContrib, title: "Buka untuk kontribusi umum", hint: "Siapa pun bisa membaca naskah dan pindaian serta mengusulkan perubahan." },
-            { key: "completed", on: completed, title: "Tandai selesai", hint: "Pindah ke bagian Koleksi selesai." },
+            { key: "completed", on: completed, title: "Tandai selesai", hint: "Tampil di halaman Hasil Kerja." },
           ].map((item) => (
             <label key={item.key} className="flex items-start gap-3 text-[0.82rem] text-ink">
               <input type="checkbox" className="mt-1" checked={item.on} onChange={(event) => void publish({ [item.key]: event.target.checked })} />
@@ -135,17 +132,24 @@ export function GuestsDialog({ open, onClose, bookId, publicContrib, publicListe
                   <div className="font-medium text-ink">{item.guestName} · {item.chapterTitle}</div>
                   <div className="truncate text-muted">{formatDateTime(item.createdAt)}{item.note ? ` · ${item.note}` : ""}</div>
                 </div>
-                {item.status === "pending" ? (
-                  <Button variant="outline" size="sm" onClick={() => setOpenId(openId === item.id ? null : item.id)}>
-                    {openId === item.id ? "Tutup" : "Tinjau"}
+                {item.status === "draft" ? <span className="rule-label ml-auto">{STATUS_LABELS.draft}</span> : null}
+                 {item.status === "pending" || item.status === "draft" ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    aria-expanded={openId === item.id}
+                    onClick={() => setOpenId(openId === item.id ? null : item.id)}
+                  >
+                    {openId === item.id ? "Tutup" : item.status === "draft" ? "Lihat" : "Tinjau"}
                   </Button>
                 ) : (
                   <span className="rule-label">{STATUS_LABELS[item.status]}</span>
                 )}
               </div>
-              {openId === item.id && item.status === "pending" ? (
+              {openId === item.id && (item.status === "pending" || item.status === "draft") ? (
                 <Review
                   id={item.id}
+                  readOnly={item.status === "draft"}
                   onDone={() => {
                     setOpenId(null);
                     void queryClient.invalidateQueries({ queryKey: ["submissions", bookId] });

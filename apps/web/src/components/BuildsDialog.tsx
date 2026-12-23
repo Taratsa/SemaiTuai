@@ -23,6 +23,7 @@ import { apiFetch } from "../lib/api";
 import { useBuilds } from "../lib/queries";
 import { readErrorMessage } from "../lib/utils";
 import { Button } from "./Button";
+import { CoverSection } from "./CoverSection";
 import { Modal } from "./Modal";
 
 const FIELD =
@@ -240,6 +241,8 @@ export function BuildsDialog({
       }
     >
       <div className="space-y-7 p-6">
+        <CoverSection bookId={book.id} coverUrl={book.coverUrl} details={form} canEdit={canEdit} />
+
         <section>
           <div className="mb-3 flex items-center justify-between gap-3">
             <div>

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { jsonToMarkdown, markdownToJson, SourcePage, Footnote } from "@semai-tuai/editor-schema";
@@ -6,19 +6,25 @@ import type { GuestBook, GuestChapter, SubmissionStatus } from "@semai-tuai/shar
 import { TableKit } from "@tiptap/extension-table";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { LoaderCircle, Send } from "lucide-react";
+import { LoaderCircle, Plus, Send } from "lucide-react";
 import { toast } from "sonner";
 import { BrandMark } from "../components/Brand";
 import { PublicNav } from "../components/PublicNav";
 import { Button } from "../components/Button";
 import { createAssetImage, EditorToolbar, NotesPanel, PageBar } from "../components/editor-parts";
+import { SaveControl } from "../components/SaveControl";
+import { useServerDraft } from "../lib/server-draft";
+import { useSaveShortcut } from "../lib/save-state";
+import { Spellcheck, supportsCustomSpellcheck } from "../lib/spellcheck";
+import { PresenceBadges } from "../components/PresenceBadges";
+import { usePresence } from "../lib/presence";
 import { ScanPane } from "../components/ScanPane";
 import { SkipLink } from "../components/SkipLink";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { usePageFollow, useScrollToTarget, type PageFollow } from "../lib/follow-page";
 import { apiFetch } from "../lib/api";
 import { useDocumentTitle } from "../lib/use-document-title";
-import { cn, readErrorMessage } from "../lib/utils";
+import { cn, readErrorMessage, colorForUser } from "../lib/utils";
 
 const INPUT = "h-9 rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink focus:border-accent focus:outline-none";
 
@@ -26,6 +32,8 @@ const INPUT = "h-9 rounded-lg border border-line-strong bg-surface px-3 text-sm 
 interface Draft {
   baseRevisionId: string;
   markdown: string;
+  /** Id of the copy on the server, once there is one. */
+  id?: string;
 }
 
 function readDraft(key: string): Draft | null {
@@ -39,14 +47,16 @@ function readDraft(key: string): Draft | null {
   }
 }
 
-function GuestEditor({ token, chapterId, member, start, draftKey, activePage, pageCount, follow }: {
+function GuestEditor({ token, chapterId, member, start, draftKey, activePage, onJumpToPage, pageCount, follow, language }: {
   token: string;
   /** "" proposes a new chapter. */
   chapterId: string;
   member: boolean;
+  language: string;
   start: Draft;
   draftKey: string;
   activePage: number;
+  onJumpToPage: (page: number) => void;
   pageCount: number;
   follow: PageFollow;
 }) {
@@ -54,7 +64,37 @@ function GuestEditor({ token, chapterId, member, start, draftKey, activePage, pa
   const [note, setNote] = useState("");
   const [newTitle, setNewTitle] = useState("");
   const [busy, setBusy] = useState(false);
+  const [draftState, setDraftState] = useState<{ at: string | null; failed: boolean }>({ at: null, failed: false });
   const [sentId, setSentId] = useState<string | null>(null);
+  // The latest draft, for saves that are not triggered by typing.
+  const latest = useRef<Draft>(start);
+  const server = useServerDraft(token, start.id, (id) => {
+    latest.current = { ...latest.current, id };
+    if (readDraft(draftKey)) localStorage.setItem(draftKey, JSON.stringify(latest.current));
+  });
+  const share = () =>
+    server.queue({
+      chapterId: chapterId || undefined,
+      baseRevisionId: chapterId ? latest.current.baseRevisionId : undefined,
+      newTitle,
+      guestName: name,
+      note,
+      markdown: latest.current.markdown,
+    });
+  const keep = (draft: Draft) => {
+    latest.current = { ...draft, id: latest.current.id };
+    share();
+    try {
+      localStorage.setItem(draftKey, JSON.stringify(latest.current));
+      setDraftState({ at: new Date().toISOString(), failed: false });
+    } catch {
+      setDraftState({ at: null, failed: true });
+    }
+  };
+  // A visitor picks a colour once; an account's name is filled in by the server.
+  const [color] = useState(() => colorForUser(member ? token : crypto.getRandomValues(new Uint32Array(1))[0]!.toString(36)));
+  const peers = usePresence({ chapterId, publicKey: member ? undefined : token, name, color, page: pageCount > 0 ? activePage : null });
+  const customSpellcheck = supportsCustomSpellcheck(language);
   const editor = useEditor({
     extensions: [
       StarterKit,
@@ -62,12 +102,21 @@ function GuestEditor({ token, chapterId, member, start, draftKey, activePage, pa
       TableKit.configure({ table: { resizable: false } }),
       SourcePage,
       Footnote,
+      Spellcheck,
     ],
     content: markdownToJson(start.markdown),
-    editorProps: { attributes: { class: "tb-editor-content", "aria-label": "Usulan bab Anda" } },
+    editorProps: {
+      attributes: {
+        class: "tb-editor-content",
+        spellcheck: customSpellcheck ? "false" : "true",
+        lang: language,
+        "aria-label": "Usulan bab Anda",
+        "aria-multiline": "true",
+      },
+    },
     onUpdate: ({ editor: instance }) => {
       const draft: Draft = { baseRevisionId: start.baseRevisionId, markdown: jsonToMarkdown(instance.getJSON()) };
-      localStorage.setItem(draftKey, JSON.stringify(draft));
+      keep(draft);
       setSentId(null);
     },
   }, []);
@@ -80,6 +129,16 @@ function GuestEditor({ token, chapterId, member, start, draftKey, activePage, pa
     refetchInterval: (query) => (query.state.data?.status === "pending" ? 5000 : false),
   });
 
+  const saveDraft = () => {
+    if (!editor) return;
+    keep({ baseRevisionId: start.baseRevisionId, markdown: jsonToMarkdown(editor.getJSON()) });
+    void server.flush();
+  };
+  // A draft restored from this browser, or a changed name or title, is sent too.
+  useEffect(() => {
+    if (!sentId && readDraft(draftKey)) share();
+  }, [name, newTitle, note]);
+  useSaveShortcut(saveDraft);
   useScrollToTarget(editor, chapterId, follow);
 
   if (!editor) return null;
@@ -89,10 +148,12 @@ function GuestEditor({ token, chapterId, member, start, draftKey, activePage, pa
     if (!editor) return;
     setBusy(true);
     try {
+      const draftId = await server.settle();
       const result = await apiFetch<{ id: string }>(`/api/guest/${token}/submissions`, {
         method: "POST",
         json: {
           chapterId: chapterId || undefined,
+          draftId,
           baseRevisionId: chapterId ? start.baseRevisionId : undefined,
           newTitle,
           guestName: name,
@@ -102,6 +163,8 @@ function GuestEditor({ token, chapterId, member, start, draftKey, activePage, pa
       });
       localStorage.setItem("semai-tuai.guestName", name);
       localStorage.removeItem(draftKey);
+      server.forget();
+      latest.current = { ...latest.current, id: undefined };
       setSentId(result.id);
       toast.success("Dikirim untuk ditinjau. Buku baru berubah setelah editor menyetujuinya.");
     } catch (cause) {
@@ -113,7 +176,13 @@ function GuestEditor({ token, chapterId, member, start, draftKey, activePage, pa
 
   return (
     <>
-      <EditorToolbar editor={editor} />
+      {chapterId ? (
+        <div className="flex min-h-9 flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-1.5">
+          <span className="rounded-full border border-amber/25 bg-amber-soft px-2.5 py-0.5 text-[0.68rem] font-medium text-ink">Draf pribadi</span>
+          <PresenceBadges peers={peers} onJump={onJumpToPage} />
+        </div>
+      ) : null}
+      <EditorToolbar editor={editor} language={language} />
       <PageBar editor={editor} chapterId={chapterId} activePage={activePage} pageCount={pageCount} follow={follow} />
       <div className="tb-editor-scroll">
         <EditorContent editor={editor} />
@@ -126,6 +195,23 @@ function GuestEditor({ token, chapterId, member, start, draftKey, activePage, pa
           {status.data.status === "rejected" && `Ditolak. ${status.data.reviewNote}`}
         </div>
       ) : null}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-paper px-4 py-1.5">
+        <span className="text-[0.72rem] text-muted">Editor dapat melihat draf Anda. Buku baru berubah setelah dikirim dan disetujui.</span>
+        <SaveControl
+          action="Simpan draf"
+          tone={draftState.failed || server.state === "local" ? "error" : server.state === "saving" ? "busy" : "ok"}
+          label={
+            draftState.failed ? "Draf gagal disimpan"
+              : sentId ? "Sudah dikirim"
+              : server.state === "local" ? "Tersimpan di peramban ini saja"
+              : server.state === "saving" ? "Menyimpan…"
+              : draftState.at ? "Draf tersimpan"
+              : "Belum ada perubahan baru"
+          }
+          at={sentId ? null : draftState.at}
+          onSave={saveDraft}
+        />
+      </div>
       <form onSubmit={submit} className="flex flex-wrap gap-2 border-t border-line bg-surface px-4 py-2.5">
         {chapterId ? null : (
           <input required aria-label="Judul bab baru" placeholder="Judul bab baru" maxLength={200} value={newTitle} onChange={(event) => setNewTitle(event.target.value)} className={cn(INPUT, "w-48")} />
@@ -143,11 +229,13 @@ function GuestEditor({ token, chapterId, member, start, draftKey, activePage, pa
   );
 }
 
-function GuestManuscript({ token, member, chapterId, activePage, pageCount, follow }: {
+function GuestManuscript({ token, member, chapterId, activePage, onJumpToPage, pageCount, follow, language }: {
   token: string;
   chapterId: string;
   member: boolean;
+  language: string;
   activePage: number;
+  onJumpToPage: (page: number) => void;
   pageCount: number;
   follow: PageFollow;
 }) {
@@ -184,6 +272,8 @@ function GuestManuscript({ token, member, chapterId, activePage, pageCount, foll
             variant="ghost"
             size="sm"
             onClick={() => {
+              const id = readDraft(draftKey)?.id;
+              if (id) void apiFetch(`/api/guest/${token}/drafts/${id}`, { method: "DELETE" }).catch(() => {});
               localStorage.removeItem(draftKey);
               setVersion((value) => value + 1);
             }}
@@ -192,7 +282,7 @@ function GuestManuscript({ token, member, chapterId, activePage, pageCount, foll
           </Button>
         </div>
       ) : null}
-      <GuestEditor key={version} token={token} member={member} chapterId={chapterId} start={chapter.data.start} draftKey={draftKey} activePage={activePage} pageCount={pageCount} follow={follow} />
+      <GuestEditor key={version} token={token} member={member} chapterId={chapterId} language={language} start={chapter.data.start} draftKey={draftKey} onJumpToPage={onJumpToPage} activePage={activePage} pageCount={pageCount} follow={follow} />
     </>
   );
 }
@@ -205,7 +295,7 @@ export function GuestPage() {
   const [activePage, setActivePage] = useState(1);
   const book = useQuery({ queryKey: ["guest-book", token], queryFn: () => apiFetch<GuestBook>(`/api/guest/${token}`) });
 
-  const follow = usePageFollow(`/api/guest/${token}/page-map`, activePage, setActivePage, setChapterId);
+  const follow = usePageFollow(`/api/guest/${token}/page-map`, setChapterId);
 
   if (book.isError) {
     return (
@@ -224,7 +314,8 @@ export function GuestPage() {
     );
   }
 
-  const selected = chapterId ?? book.data.chapters[0]?.id ?? "";
+  // Accounts edit existing chapters live in the workspace; they come here to propose a new one.
+  const selected = chapterId ?? (book.data.member ? "" : (book.data.chapters[0]?.id ?? ""));
   return (
     <div className="paper-grain flex h-dvh flex-col overflow-hidden">
       <SkipLink />
@@ -261,15 +352,18 @@ export function GuestPage() {
           )}
         </div>
         <div className="flex min-h-0 flex-col bg-surface">
-          <div className="border-b border-line px-4 py-2">
-        <select aria-label="Bab" value={selected ?? ""} onChange={(event) => setChapterId(event.target.value)} className={cn(INPUT, "w-full max-w-xs")}>
+          <div className="flex items-center gap-2 border-b border-line px-4 py-2">
+            <select aria-label="Bab" value={selected} onChange={(event) => setChapterId(event.target.value)} className={cn(INPUT, "w-full max-w-xs")}>
               {book.data.chapters.map((chapter) => (
                 <option key={chapter.id} value={chapter.id}>{chapter.title}</option>
               ))}
-            <option value="">+ Usulkan bab baru</option>
+              {selected ? null : <option value="">Bab baru (usulan)</option>}
             </select>
+            <Button variant="ghost" size="sm" className="shrink-0" disabled={!selected} onClick={() => setChapterId("")}>
+              <Plus className="h-3.5 w-3.5" /> Tambah bab
+            </Button>
           </div>
-          {<GuestManuscript key={selected} token={token} member={book.data.member} chapterId={selected} activePage={activePage} pageCount={book.data.pages.length} follow={follow} />}
+          {<GuestManuscript key={selected} token={token} member={book.data.member} chapterId={selected} language={book.data.language} onJumpToPage={setActivePage} activePage={activePage} pageCount={book.data.pages.length} follow={follow} />}
         </div>
       </main>
     </div>

@@ -1,5 +1,0 @@
-/* Liberation Sans 2.1.5, SIL Open Font License (see ./LICENSE). */
-@font-face { font-family: "Liberation Sans"; font-weight: 400; font-style: normal; font-display: swap; src: local("Liberation Sans"), local("LiberationSans"), url("./LiberationSans-Regular.ttf") format("truetype"); }
-@font-face { font-family: "Liberation Sans"; font-weight: 400; font-style: italic; font-display: swap; src: local("Liberation Sans Italic"), local("LiberationSans-Italic"), url("./LiberationSans-Italic.ttf") format("truetype"); }
-@font-face { font-family: "Liberation Sans"; font-weight: 500 700; font-style: normal; font-display: swap; src: local("Liberation Sans Bold"), local("LiberationSans-Bold"), url("./LiberationSans-Bold.ttf") format("truetype"); }
-@font-face { font-family: "Liberation Sans"; font-weight: 500 700; font-style: italic; font-display: swap; src: local("Liberation Sans Bold Italic"), local("LiberationSans-BoldItalic"), url("./LiberationSans-BoldItalic.ttf") format("truetype"); }

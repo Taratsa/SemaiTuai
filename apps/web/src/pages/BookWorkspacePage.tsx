@@ -14,7 +14,7 @@ import type {
   CropFigureResponse,
 } from "@semai-tuai/shared";
 import { formatBytes } from "@semai-tuai/shared";
-import { canEditBook, ROLE_LABELS, toRole } from "@semai-tuai/shared/permissions";
+import { canEditBook, canRunOcr, ROLE_LABELS, toRole } from "@semai-tuai/shared/permissions";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -22,6 +22,9 @@ import {
   LoaderCircle,
   Plus,
   ScanLine,
+  Trash2,
+  History,
+  ScanText,
   PenLine,
   UserCheck,
   Users,
@@ -38,6 +41,9 @@ import { Modal } from "../components/Modal";
 import { ScanPane } from "../components/ScanPane";
 import { SkipLink } from "../components/SkipLink";
 import { useMediaQuery } from "../hooks/useMediaQuery";
+import { TitleDialog } from "../components/TitleDialog";
+import { HistoryDialog } from "../components/HistoryDialog";
+import { OcrDialog } from "../components/OcrDialog";
 import { usePageFollow } from "../lib/follow-page";
 import { apiFetch, uploadSourcePdf } from "../lib/api";
 import { pageImageUrl } from "@semai-tuai/shared";
@@ -182,6 +188,10 @@ export function BookWorkspacePage() {
   const [mobileTab, setMobileTab] = useState<"scan" | "editor">("scan");
   const [buildsOpen, setBuildsOpen] = useState(false);
   const [guestsOpen, setGuestsOpen] = useState(false);
+  const [ocrOpen, setOcrOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [titleOpen, setTitleOpen] = useState(false);
+  const [figureSlot, setFigureSlot] = useState<HTMLDivElement | null>(null);
   const [addChapterOpen, setAddChapterOpen] = useState(false);
 
   const [uploading, setUploading] = useState(false);
@@ -210,7 +220,7 @@ export function BookWorkspacePage() {
     setBuildsOpen(false);
   }, [bookId]);
 
-  const follow = usePageFollow(`/api/books/${bookId}/page-map`, activePage, setActivePage, setActiveChapterId);
+  const follow = usePageFollow(`/api/books/${bookId}/page-map`, setActiveChapterId);
   const book = bookQuery.data ?? null;
   useDocumentTitle(book ? `${book.title} — semai-tuai` : "Buku — semai-tuai");
   const chapters = useMemo(
@@ -306,6 +316,18 @@ export function BookWorkspacePage() {
     setCropMode((current) => !current);
   }, []);
 
+  async function deleteChapter(chapter: { id: string; title: string }) {
+    if (!window.confirm(`Hapus bab "${chapter.title}" beserta seluruh riwayatnya? Tindakan ini tidak dapat dibatalkan.`)) return;
+    try {
+      await apiFetch(`/api/chapters/${chapter.id}`, { method: "DELETE" });
+      toast.success("Bab dihapus.");
+      await queryClient.invalidateQueries({ queryKey: ["book", bookId] });
+      await queryClient.invalidateQueries({ queryKey: ["page-map"] });
+    } catch (cause) {
+      toast.error(readErrorMessage(cause));
+    }
+  }
+
   async function decideBook(approve: boolean) {
     if (!approve && !window.confirm("Tolak dan hapus buku usulan ini beserta isinya?")) return;
     try {
@@ -332,25 +354,31 @@ export function BookWorkspacePage() {
   const suggestedChapterTitle = `Bab ${book.chapterCount + 1}`;
   const roleLabel = ROLE_LABELS[role];
 
+  // On desktop the chapter's images are listed under the scan, where they are cut from.
   const scanPane = (
-    <ScanPane
-      pageUrl={(page, variant) => pageImageUrl(bookId, page, variant)}
-      sourceHref={`/api/books/${bookId}/source`}
-      sourceFile={book.sourceFile}
-      pages={book.pages}
-      activePage={activePage}
-      onActivePageChange={setActivePage}
-      canEdit={canEdit || book.status === "pending"}
-      onUpload={handleUpload}
-      uploading={uploading}
-      uploadProgress={uploadProgress}
-      uploadError={uploadError}
-      cropMode={cropMode}
-      onToggleCrop={handleToggleCrop}
-      onCrop={handleCrop}
-      cropping={cropping}
-      cropError={cropError}
-    />
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="min-h-0 flex-1">
+        <ScanPane
+          pageUrl={(page, variant) => pageImageUrl(bookId, page, variant)}
+          sourceHref={`/api/books/${bookId}/source`}
+          sourceFile={book.sourceFile}
+          pages={book.pages}
+          activePage={activePage}
+          onActivePageChange={setActivePage}
+          canEdit={canEdit || book.status === "pending"}
+          onUpload={handleUpload}
+          uploading={uploading}
+          uploadProgress={uploadProgress}
+          uploadError={uploadError}
+          cropMode={cropMode}
+          onToggleCrop={handleToggleCrop}
+          onCrop={handleCrop}
+          cropping={cropping}
+          cropError={cropError}
+        />
+      </div>
+      {isDesktop ? <div ref={setFigureSlot} className="shrink-0" /> : null}
+    </div>
   );
 
   const chapterPicker = (
@@ -370,6 +398,11 @@ export function BookWorkspacePage() {
           ))}
         </select>
       </label>
+      {activeChapter ? (
+        <Button variant="ghost" size="icon" aria-label="Riwayat bab" title="Riwayat dan perbedaan bab ini" onClick={() => setHistoryOpen(true)} className="shrink-0">
+          <History className="h-4 w-4" />
+        </Button>
+      ) : null}
       {canEdit ? (
         <Button
           variant="ghost"
@@ -382,15 +415,21 @@ export function BookWorkspacePage() {
           <Plus className="h-4 w-4" />
         </Button>
       ) : null}
+      {canEdit && activeChapter ? (
+        <Button variant="ghost" size="icon" aria-label="Hapus bab" title="Hapus bab ini" onClick={() => void deleteChapter(activeChapter)} className="shrink-0 hover:text-red-700">
+          <Trash2 className="h-4 w-4" />
+        </Button>
+      ) : null}
     </div>
   );
 
   const editorPane = activeChapter ? (
     <EditorPane
-      key={activeChapter.id}
-      chapter={activeChapter}
+      chapters={chapters}
+      activeChapterId={activeChapter.id}
+      onActiveChapterChange={setActiveChapterId}
       chapterPicker={chapterPicker}
-      canEdit={canEdit}
+      canAddImages={canEdit}
       user={{ id: user.id, name: user.name }}
       activePage={activePage}
       pageCount={pageCount}
@@ -398,6 +437,9 @@ export function BookWorkspacePage() {
       onJumpToPage={handleJumpToPage}
       pendingFigure={pendingFigure}
       onFigureInserted={handleFigureInserted}
+      figureSlot={figureSlot}
+      onFigureAdded={setPendingFigure}
+      language={book.language}
     />
   ) : (
     <div className="flex h-full flex-col items-center justify-center gap-3 bg-surface px-8 text-center">
@@ -434,6 +476,18 @@ export function BookWorkspacePage() {
               {book.title}
             </h1>
           </div>
+          {canEdit ? (
+            <button
+              type="button"
+              onClick={() => setTitleOpen(true)}
+              aria-label="Ubah judul buku"
+              title="Ubah judul buku"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-soft transition-colors hover:bg-paper hover:text-ink"
+            >
+              <PenLine className="h-4 w-4" />
+            </button>
+          ) : null}
+          {titleOpen ? <TitleDialog book={book} onClose={() => setTitleOpen(false)} /> : null}
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
@@ -449,8 +503,14 @@ export function BookWorkspacePage() {
           ) : null}
           {!canEdit ? (
             <Link to="/guest/$token" params={{ token: `member-${bookId}` }} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-accent/30 bg-accent-soft px-3 text-[0.8rem] font-medium text-accent-dark">
-              <PenLine className="h-4 w-4" /> Usulkan perubahan
+              <PenLine className="h-4 w-4" /> Usulkan bab baru
             </Link>
+          ) : null}
+          {canRunOcr(role) && book.sourceFile ? (
+            <Button variant="ghost" size="sm" onClick={() => setOcrOpen(true)} title="Jalankan OCR">
+              <ScanText className="h-4 w-4" />
+              <span className="sr-only md:not-sr-only">OCR</span>
+            </Button>
           ) : null}
           <Button
             variant={buildActive ? "outline" : "primary"}
@@ -552,6 +612,10 @@ export function BookWorkspacePage() {
 
       <BuildsDialog open={buildsOpen} onClose={() => setBuildsOpen(false)} book={book} />
       {canEdit ? <GuestsDialog open={guestsOpen} onClose={() => setGuestsOpen(false)} bookId={bookId} publicContrib={book.publicContrib} publicListed={book.publicListed} completed={book.completed} /> : null}
+      {canRunOcr(role) ? <OcrDialog open={ocrOpen} onClose={() => setOcrOpen(false)} book={book} /> : null}
+      {activeChapter ? (
+        <HistoryDialog open={historyOpen} onClose={() => setHistoryOpen(false)} bookId={bookId} chapterId={activeChapter.id} title={activeChapter.title} canRestore={canEdit} />
+      ) : null}
       <AddChapterModal
         open={addChapterOpen}
         onClose={() => setAddChapterOpen(false)}
