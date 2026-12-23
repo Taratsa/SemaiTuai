@@ -1,5 +1,6 @@
+import babel from "@rolldown/plugin-babel";
 import tailwindcss from "@tailwindcss/vite";
-import react from "@vitejs/plugin-react";
+import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { connect, createServer } from "node:net";
 import { defineConfig, type Plugin } from "vite";
 
@@ -37,6 +38,7 @@ function axeDevAudit(): Plugin {
 export default defineConfig({
   plugins: [
     react(),
+    babel({ presets: [reactCompilerPreset()] }),
     tailwindcss(),
     axeDevAudit(),
     ...(process.env.TAILSCALE_IP ? [tailscaleForward(process.env.TAILSCALE_IP)] : []),
