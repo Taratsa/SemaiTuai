@@ -341,30 +341,21 @@ export function DashboardPage() {
     <div className="paper-grain flex min-h-screen flex-col">
       <SkipLink />
       <header className="sticky top-0 z-20 border-b border-line bg-surface/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5 sm:px-8">
+        <div className="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-2 sm:px-8">
           <Brand />
-          <div className="flex items-center gap-2.5">
-            <span className="hidden rounded-full border border-line bg-paper px-3.5 py-1.5 text-[0.8rem] font-medium text-ink-soft sm:inline">
-              {ROLE_LABELS[toRole(user.role)]}
+          <div className="flex flex-wrap items-center gap-2">
+            <PublicNav />
+            <span
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[0.7rem] font-semibold text-surface"
+              style={{ backgroundColor: colorForUser(user.id) }}
+              title={`${user.name} · ${ROLE_LABELS[toRole(user.role)]}`}
+            >
+              {initials(user.name)}
             </span>
-
-            <div className="flex items-center gap-2">
-              <span
-                className="flex h-8 w-8 items-center justify-center rounded-full text-[0.7rem] font-semibold text-surface"
-                style={{ backgroundColor: colorForUser(user.id) }}
-                title={user.name}
-              >
-                {initials(user.name)}
-              </span>
-              <span className="hidden max-w-[10rem] truncate text-[0.82rem] font-medium text-ink-soft md:block">
-                {user.name}
-              </span>
-              <PublicNav />
-              <Link to="/settings" className="text-[0.8rem] font-medium text-ink-soft hover:text-ink">Pengaturan</Link>
-              <Button variant="ghost" size="icon" onClick={() => void signOut()} aria-label="Keluar" title="Keluar">
-                <LogOut className="h-4 w-4" />
-              </Button>
-            </div>
+            <Link to="/settings" className="text-[0.8rem] font-medium text-ink-soft hover:text-ink">Pengaturan</Link>
+            <Button variant="ghost" size="icon" onClick={() => void signOut()} aria-label="Keluar" title="Keluar">
+              <LogOut className="h-4 w-4" />
+            </Button>
           </div>
         </div>
       </header>

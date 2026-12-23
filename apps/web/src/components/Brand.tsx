@@ -22,7 +22,7 @@ export function Brand({
   className?: string;
 }) {
   return (
-    <Link to={to} className={cn("group inline-flex items-center gap-2.5", className)}>
+    <Link to={to} className={cn("group inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap", className)}>
       <BrandMark className="transition-transform duration-200 group-hover:-rotate-3" />
       <span className="flex flex-col">
         <span className="font-display text-[1.42rem] leading-none font-semibold tracking-[-0.02em] text-ink">

@@ -28,7 +28,7 @@ export function LandingPage() {
   return (
     <div className="paper-grain min-h-dvh">
       <SkipLink />
-      <header className="mx-auto flex max-w-5xl items-center justify-between px-5 py-5 sm:px-8">
+      <header className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-y-3 px-5 py-5 sm:px-8">
         <Brand />
         <PublicNav className="ml-auto mr-3" />
         <Link to="/login" search={{}} className={`${CTA} border border-line-strong bg-surface text-ink hover:bg-paper`}>
