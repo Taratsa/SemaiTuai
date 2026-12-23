@@ -108,20 +108,7 @@ export async function persistDocument(
   submissionId: string | null = null,
 ): Promise<boolean> {
   const chapterId = chapterIdForDocument(documentName);
-  const state = Y.encodeStateAsUpdate(document);
-  const now = new Date();
-
-  let markdown: string | null = null;
-  let materializationError: string | null = null;
-  try {
-    markdown = yDocToMarkdown(document);
-  } catch (error) {
-    materializationError = error instanceof Error ? error.message : "Gagal mengubah bab menjadi Markdown";
-    console.error(`[collab] materialization failed for ${documentName}:`, error);
-  }
-
-  const contentHash = markdown === null ? null : createHash("sha256").update(markdown).digest("hex");
-  const wordCount = markdown === null ? 0 : countWordsFromMarkdown(markdown);
+  let materialized = false;
 
   await db.transaction(async (tx) => {
     const [chapter] = await tx
@@ -135,6 +122,22 @@ export async function persistDocument(
       .for("update");
     // Deleted while still open somewhere.
     if (!chapter) return;
+
+    // Capture the document only after the row lock: concurrent saves wait their turn and
+    // must not write a snapshot taken earlier over a newer state.
+    const state = Y.encodeStateAsUpdate(document);
+    const now = new Date();
+    let markdown: string | null = null;
+    let materializationError: string | null = null;
+    try {
+      markdown = yDocToMarkdown(document);
+    } catch (error) {
+      materializationError = error instanceof Error ? error.message : "Gagal mengubah bab menjadi Markdown";
+      console.error(`[collab] materialization failed for ${documentName}:`, error);
+    }
+    const contentHash = markdown === null ? null : createHash("sha256").update(markdown).digest("hex");
+    const wordCount = markdown === null ? 0 : countWordsFromMarkdown(markdown);
+    materialized = markdown !== null;
 
     await tx
       .insert(chapterYjs)
@@ -194,5 +197,5 @@ export async function persistDocument(
     }
   });
   // False when only the live state was kept and no Markdown revision could be made.
-  return markdown !== null;
+  return materialized;
 }

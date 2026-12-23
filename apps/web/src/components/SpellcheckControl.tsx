@@ -73,7 +73,8 @@ export function SpellcheckControl({ editor, language }: { editor: Editor; langua
     };
 
     const onUpdate = () => {
-      setErrors([]);
+      // Keep the same array when there is nothing to clear, so remote edits do not re-render on each keystroke.
+      setErrors((current) => (current.length > 0 ? [] : current));
       scheduleCheck();
     };
     editor.on("update", onUpdate);
