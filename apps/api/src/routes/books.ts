@@ -1,10 +1,11 @@
 import { logActivity } from "../activity";
+import { flushCollabChapters } from "../collab-client";
 import { loadPageMap } from "../page-map";
 import { createHash } from "node:crypto";
 import { countWordsFromMarkdown } from "@semai-tuai/editor-schema";
 import { canEditBook } from "@semai-tuai/shared/permissions";
 import { getStorage } from "@semai-tuai/storage";
-import { createBookSchema, createChapterSchema, updateBookSchema, updateChapterSchema } from "@semai-tuai/shared";
+import { createBookSchema, createChapterSchema, updateBookSchema, updateChapterSchema, type ChapterText } from "@semai-tuai/shared";
 import { books, chapterRevisions, chapters, db, guestSubmissions } from "@semai-tuai/db";
 import { and, eq, max } from "drizzle-orm";
 import { Hono } from "hono";
@@ -204,6 +205,21 @@ bookRoutes.delete("/chapters/:chapterId", async (c) => {
   });
   await logActivity(chapter.bookId, user.id, "delete_chapter", chapter.title);
   return c.json({ ok: true });
+});
+
+/** The saved text of every chapter, for searching across the book. */
+bookRoutes.get("/books/:bookId/chapter-texts", async (c) => {
+  const bookId = requireUuidParam(c, "bookId");
+  await requireBookAccess(c, bookId, "view");
+  const open = await db.select({ id: chapters.id }).from(chapters).where(eq(chapters.bookId, bookId));
+  // So that what was just typed is found.
+  await flushCollabChapters(open.map((chapter) => chapter.id));
+  const rows: ChapterText[] = await db
+    .select({ id: chapters.id, markdown: chapterRevisions.markdown })
+    .from(chapters)
+    .innerJoin(chapterRevisions, eq(chapters.currentRevisionId, chapterRevisions.id))
+    .where(eq(chapters.bookId, bookId));
+  return c.json({ chapters: rows });
 });
 
 bookRoutes.get("/books/:bookId/page-map", async (c) => {

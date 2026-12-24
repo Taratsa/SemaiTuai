@@ -22,6 +22,7 @@ import { ScanPane } from "../components/ScanPane";
 import { SkipLink } from "../components/SkipLink";
 import { Turnstile } from "../components/Turnstile";
 import { ManuscriptSearch } from "../lib/manuscript-search";
+import { ManuscriptSearchBar } from "../components/ManuscriptSearchBar";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { usePageFollow, useScrollToTarget, type PageFollow } from "../lib/follow-page";
 import { apiFetch } from "../lib/api";
@@ -68,6 +69,7 @@ function GuestEditor({ token, chapterId, member, start, draftKey, activePage, on
   const [busy, setBusy] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [draftState, setDraftState] = useState<{ at: string | null; failed: boolean }>({ at: null, failed: false });
   const [sentId, setSentId] = useState<string | null>(null);
   // The latest draft, for saves that are not triggered by typing.
@@ -189,8 +191,9 @@ function GuestEditor({ token, chapterId, member, start, draftKey, activePage, on
           <PresenceBadges peers={peers} onJump={onJumpToPage} />
         </div>
       ) : null}
-      <EditorToolbar editor={editor} language={language} />
+      <EditorToolbar editor={editor} language={language} searchOpen={searchOpen} onToggleSearch={() => setSearchOpen((open) => !open)} />
       <PageBar editor={editor} chapterId={chapterId} pageCount={pageCount} follow={follow} />
+      <ManuscriptSearchBar open={searchOpen} onOpenChange={setSearchOpen} editor={editor} chapterId={chapterId} activeChapterId={chapterId} />
       <div className="tb-editor-scroll">
         <EditorContent editor={editor} />
       </div>

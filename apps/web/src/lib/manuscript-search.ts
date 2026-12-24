@@ -1,4 +1,4 @@
-import { Extension, type Editor } from "@tiptap/core";
+import { Extension, type Editor, type JSONContent } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 
@@ -31,11 +31,28 @@ function positionAt(segments: Segment[], offset: number): number {
   return segments.at(-1)?.pos ?? 0;
 }
 
+function searchPattern(query: string): RegExp | null {
+  const needle = query.trim();
+  return needle ? new RegExp(needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "giu") : null;
+}
+
+/** The text of every block in a saved chapter, split the way the open editor searches it. */
+export function blockTexts(node: JSONContent): string[] {
+  if (!node.content) return [];
+  const text = node.content.map((child) => (child.type === "text" ? (child.text ?? "") : "")).join("");
+  return text ? [text] : node.content.flatMap(blockTexts);
+}
+
+export function countMatches(blocks: string[], query: string): number {
+  const pattern = searchPattern(query);
+  if (!pattern) return 0;
+  return blocks.reduce((total, text) => total + (text.match(pattern)?.length ?? 0), 0);
+}
+
 /** Case-insensitive matches within each text block; a phrase may cross bold or italic marks. */
 export function findMatches(doc: ProseMirrorNode, query: string): SearchMatch[] {
-  const needle = query.trim();
-  if (!needle) return [];
-  const pattern = new RegExp(needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "giu");
+  const pattern = searchPattern(query);
+  if (!pattern) return [];
   const matches: SearchMatch[] = [];
   doc.descendants((node, pos) => {
     if (!node.isTextblock) return true;
@@ -68,7 +85,7 @@ function decorate(doc: ProseMirrorNode, matches: SearchMatch[], index: number): 
   );
 }
 
-/** Shows the matches for `query` and scrolls the first one into view. */
+/** Highlights the matches for `query`; `index` wraps around. */
 export function setSearch(editor: Editor, query: string, index = 0): void {
   editor.view.dispatch(editor.state.tr.setMeta(searchPluginKey, { query, index }));
 }

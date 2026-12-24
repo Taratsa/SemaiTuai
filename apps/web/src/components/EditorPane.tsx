@@ -5,8 +5,10 @@ import {
   useMemo,
   useRef,
   useState,
+  type Dispatch,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
+  type SetStateAction,
 } from "react";
 import { HocuspocusProvider } from "@hocuspocus/provider";
 import { COLLAB_FIELD, SourcePage, Footnote } from "@semai-tuai/editor-schema";
@@ -22,6 +24,7 @@ import { TableKit } from "@tiptap/extension-table";
 import {
   EditorContent,
   useEditor,
+  type Editor,
 } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { LoaderCircle, RefreshCw, WifiOff } from "lucide-react";
@@ -39,6 +42,7 @@ import { FiguresPanel } from "./FiguresPanel";
 import { createAssetImage, EditorToolbar, NotesPanel, PageBar } from "./editor-parts";
 import { Spellcheck, supportsCustomSpellcheck } from "../lib/spellcheck";
 import { ManuscriptSearch } from "../lib/manuscript-search";
+import { ManuscriptSearchBar } from "./ManuscriptSearchBar";
 
 interface CollabSession {
   ydoc: Y.Doc;
@@ -87,7 +91,13 @@ function CollabEditor({
   language,
   onWordCount,
   onJumpToPage,
+  searchOpen,
+  onToggleSearch,
+  onActiveEditor,
 }: {
+  searchOpen: boolean;
+  onToggleSearch: () => void;
+  onActiveEditor: ActiveEditorSetter;
   ydoc: Y.Doc;
   provider: HocuspocusProvider;
   /** Only the active chapter shows the toolbar and receives new images. */
@@ -180,6 +190,12 @@ function CollabEditor({
   useScrollToTarget(editor, chapterId, follow);
 
   useEffect(() => {
+    if (!active || !editor) return;
+    onActiveEditor({ editor, chapterId });
+    return () => onActiveEditor((current) => (current?.editor === editor ? null : current));
+  }, [active, editor, chapterId, onActiveEditor]);
+
+  useEffect(() => {
     if (!editor) return;
     const editorProps = editor.options.editorProps;
     if (!editorProps || typeof editorProps.attributes === "function") return;
@@ -220,7 +236,7 @@ function CollabEditor({
         <>
           {createPortal(
             <>
-              <EditorToolbar editor={editor} language={language} />
+              <EditorToolbar editor={editor} language={language} searchOpen={searchOpen} onToggleSearch={onToggleSearch} />
               <PageBar editor={editor} chapterId={chapterId} pageCount={pageCount} follow={follow} />
             </>,
             slots.toolbar,
@@ -238,6 +254,8 @@ function CollabEditor({
 
 /** A dropped connection usually returns within seconds, so it is only reported after this long. */
 const RECONNECT_GRACE_MS = 10_000;
+
+type ActiveEditorSetter = Dispatch<SetStateAction<{ editor: Editor; chapterId: string } | null>>;
 
 /** Where the open chapter puts its controls, around the shared scrolling text. */
 interface PaneSlots {
@@ -277,6 +295,8 @@ export function EditorPane({ chapters, activeChapterId, onActiveChapterChange, c
   const [toolbar, setToolbar] = useState<HTMLElement | null>(null);
   const [below, setBelow] = useState<HTMLElement | null>(null);
   const [footer, setFooter] = useState<HTMLElement | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [activeEditor, setActiveEditor] = useState<{ editor: Editor; chapterId: string } | null>(null);
   const slots = useMemo(
     () => (status && toolbar && below && footer ? { status, toolbar, below, footer } : null),
     [status, toolbar, below, footer],
@@ -301,8 +321,9 @@ export function EditorPane({ chapters, activeChapterId, onActiveChapterChange, c
     const box = scroller.current;
     if (!box) return;
     const view = box.getBoundingClientRect();
-    // While the chapter holding the cursor is still on screen, the controls stay with it.
-    const focused = document.activeElement?.closest("[data-chapter]");
+    // While the chapter holding the cursor (or the search result) is still on screen, the controls stay with it.
+    const focused =
+      document.activeElement?.closest("[data-chapter]") ?? box.querySelector(".tb-search-current")?.closest("[data-chapter]");
     const rect = focused?.getBoundingClientRect();
     let current = rect && rect.top < view.bottom - 80 && rect.bottom > view.top + 80 ? focused : null;
     if (!current) {
@@ -325,6 +346,14 @@ export function EditorPane({ chapters, activeChapterId, onActiveChapterChange, c
         <div ref={setStatus} className="flex items-center gap-2.5" />
       </div>
       <div ref={setToolbar} />
+      <ManuscriptSearchBar
+        open={searchOpen}
+        onOpenChange={setSearchOpen}
+        editor={activeEditor?.editor ?? null}
+        chapterId={activeEditor?.chapterId ?? ""}
+        activeChapterId={activeChapterId}
+        book={chapters[0] && { bookId: chapters[0].bookId, chapterIds: chapters.map((chapter) => chapter.id), onChapterChange: onActiveChapterChange }}
+      />
       <div ref={scroller} onScroll={onScroll} className="tb-editor-scroll tb-editor-flow min-h-0 flex-1">
         {chapters.map((chapter) => (
           <ChapterSection
@@ -334,6 +363,9 @@ export function EditorPane({ chapters, activeChapterId, onActiveChapterChange, c
             active={chapter.id === activeChapterId}
             slots={slots}
             onFocus={() => report(chapter.id)}
+            searchOpen={searchOpen}
+            onToggleSearch={() => setSearchOpen((open) => !open)}
+            onActiveEditor={setActiveEditor}
           />
         ))}
       </div>
@@ -359,7 +391,18 @@ function ChapterSection({
   figureSlot,
   onFigureAdded,
   language,
-}: SharedProps & { chapter: ChapterSummary; active: boolean; slots: PaneSlots | null; onFocus: () => void }) {
+  searchOpen,
+  onToggleSearch,
+  onActiveEditor,
+}: SharedProps & {
+  chapter: ChapterSummary;
+  active: boolean;
+  slots: PaneSlots | null;
+  onFocus: () => void;
+  searchOpen: boolean;
+  onToggleSearch: () => void;
+  onActiveEditor: ActiveEditorSetter;
+}) {
   const queryClient = useQueryClient();
   const element = useRef<HTMLElement>(null);
   const [near, setNear] = useState(active);
@@ -538,6 +581,9 @@ function ChapterSection({
           language={language}
           onWordCount={setWordCount}
           onJumpToPage={onJumpToPage}
+          searchOpen={searchOpen}
+          onToggleSearch={onToggleSearch}
+          onActiveEditor={onActiveEditor}
         />
       )}
 

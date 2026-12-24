@@ -161,6 +161,11 @@ export interface PageInfo {
   height: number;
 }
 
+export interface ChapterText {
+  id: string;
+  markdown: string;
+}
+
 export interface ChapterSummary {
   id: string;
   bookId: string;
