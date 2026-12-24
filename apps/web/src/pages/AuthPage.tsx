@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Brand, BrandMark } from "../components/Brand";
 import { Button } from "../components/Button";
 import { SkipLink } from "../components/SkipLink";
+import { Turnstile } from "../components/Turnstile";
 import { authClient } from "../lib/auth-client";
 import { useDocumentTitle } from "../lib/use-document-title";
 
@@ -45,6 +46,8 @@ export function AuthPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   const [secondStep, setSecondStep] = useState(false);
   const [code, setCode] = useState("");
@@ -82,7 +85,10 @@ export function AuthPage() {
     setError(null);
     setSubmitting(true);
     try {
-      const result = await authClient.signIn.email({ email, password });
+      const result = await authClient.signIn.email(
+        { email, password },
+        { headers: { "X-Turnstile-Token": turnstileToken ?? "" } },
+      );
 
       if (result.error) {
         setError(result.error.message ?? "Gagal masuk.");
@@ -99,6 +105,7 @@ export function AuthPage() {
       setError(cause instanceof Error ? cause.message : "Terjadi kesalahan. Silakan coba lagi.");
     } finally {
       setSubmitting(false);
+      setAttempt((value) => value + 1);
     }
   }
 
@@ -243,7 +250,9 @@ export function AuthPage() {
               </div>
             ) : null}
 
-            <Button type="submit" size="lg" className="mt-2 w-full" disabled={submitting}>
+            <Turnstile key={attempt} action="login" onToken={setTurnstileToken} />
+
+            <Button type="submit" size="lg" className="mt-2 w-full" disabled={submitting || turnstileToken === null}>
               {submitting ? (
                 <LoaderCircle className="h-4 w-4 animate-spin" />
               ) : (

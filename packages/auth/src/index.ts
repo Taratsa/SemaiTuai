@@ -6,6 +6,7 @@ import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/a
 import { admin as accounts, twoFactor } from "better-auth/plugins";
 import { adminAc, userAc } from "better-auth/plugins/admin/access";
 import { AUTH_ERRORS_ID, CODELESS_AUTH_ERRORS_ID } from "./messages";
+import { passesTurnstile, TURNSTILE_FAILED } from "./turnstile";
 
 const webOrigin = process.env.WEB_ORIGIN ?? "http://localhost:5173";
 const baseURL = process.env.BETTER_AUTH_URL ?? webOrigin;
@@ -37,6 +38,9 @@ export const auth = betterAuth({
   },
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path === "/sign-in/email" && ctx.request && !(await passesTurnstile(ctx.request, "login"))) {
+        throw new APIError("FORBIDDEN", { message: TURNSTILE_FAILED });
+      }
       // Accounts are disabled, never deleted (books reference their authors), and never impersonated.
       if (["/admin/impersonate-user", "/admin/remove-user", "/admin/update-user"].includes(ctx.path)) {
         throw new APIError("FORBIDDEN", { message: "Tindakan ini dinonaktifkan" });

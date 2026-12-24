@@ -20,6 +20,7 @@ import { PresenceBadges } from "../components/PresenceBadges";
 import { usePresence } from "../lib/presence";
 import { ScanPane } from "../components/ScanPane";
 import { SkipLink } from "../components/SkipLink";
+import { Turnstile } from "../components/Turnstile";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { usePageFollow, useScrollToTarget, type PageFollow } from "../lib/follow-page";
 import { apiFetch } from "../lib/api";
@@ -64,6 +65,8 @@ function GuestEditor({ token, chapterId, member, start, draftKey, activePage, on
   const [note, setNote] = useState("");
   const [newTitle, setNewTitle] = useState("");
   const [busy, setBusy] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [draftState, setDraftState] = useState<{ at: string | null; failed: boolean }>({ at: null, failed: false });
   const [sentId, setSentId] = useState<string | null>(null);
   // The latest draft, for saves that are not triggered by typing.
@@ -151,6 +154,7 @@ function GuestEditor({ token, chapterId, member, start, draftKey, activePage, on
       const draftId = await server.settle();
       const result = await apiFetch<{ id: string }>(`/api/guest/${token}/submissions`, {
         method: "POST",
+        headers: member ? undefined : { "X-Turnstile-Token": turnstileToken ?? "" },
         json: {
           chapterId: chapterId || undefined,
           draftId,
@@ -171,6 +175,7 @@ function GuestEditor({ token, chapterId, member, start, draftKey, activePage, on
       toast.error(readErrorMessage(cause));
     } finally {
       setBusy(false);
+      setAttempt((value) => value + 1);
     }
   }
 
@@ -220,7 +225,8 @@ function GuestEditor({ token, chapterId, member, start, draftKey, activePage, on
           <input required aria-label="Nama Anda" placeholder="Nama Anda (dicantumkan)" maxLength={80} value={name} onChange={(event) => setName(event.target.value)} className={cn(INPUT, "w-48")} />
         )}
         <input aria-label="Catatan untuk peninjau" placeholder="Catatan untuk peninjau (opsional)" maxLength={1000} value={note} onChange={(event) => setNote(event.target.value)} className={cn(INPUT, "min-w-40 flex-1")} />
-        <Button type="submit" size="sm" disabled={busy || sentId !== null}>
+        {member || sentId !== null ? null : <Turnstile key={attempt} action="guest_submit" onToken={setTurnstileToken} />}
+        <Button type="submit" size="sm" disabled={busy || sentId !== null || (!member && turnstileToken === null)}>
           {busy ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
           Kirim untuk ditinjau
         </Button>

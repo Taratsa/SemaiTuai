@@ -131,6 +131,10 @@ match), API and collab on loopback only. Back up the Postgres volume and the `se
 The Postgres volume is mounted at `/var/lib/postgresql` (the layout of PostgreSQL 18+ images). A new major
 version does not read an older volume: `pg_dump` first, start the new version on an empty volume, restore.
 
+Login and anonymous proposals are checked with Cloudflare Turnstile when `TURNSTILE_SECRET` is set in `.env`.
+Also set `TURNSTILE_HOSTNAMES` to the public hostname; sign-in from any address not listed is then refused,
+including `localhost` and the Tailscale address. The public site key is in `apps/web/src/components/Turnstile.tsx`.
+
 ## Remote OCR and covers
 
 Set `TURBOOCR_URL` and/or `PADDLEOCR_URL` (PaddleOCR serving with `/layout-parsing`) in `.env`, plus the matching

@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./tokens": "./src/tokens.ts"
+    "./tokens": "./src/tokens.ts",
+    "./turnstile": "./src/turnstile.ts"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "^1.7.31",

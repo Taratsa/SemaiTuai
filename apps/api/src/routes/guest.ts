@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { passesTurnstile, TURNSTILE_FAILED } from "@semai-tuai/auth/turnstile";
 import { assets, books, chapterRevisions, chapters, db, guestSubmissions, sourceFiles, sourcePages, user as users } from "@semai-tuai/db";
 import { checkUntrustedContent, countWordsFromMarkdown, jsonToMarkdown, markdownToJson } from "@semai-tuai/editor-schema";
 import {
@@ -282,7 +283,10 @@ guestRoutes.post("/guest/:token/submissions", submissionLimit, async (c) => {
   const markdown = await acceptMarkdown(scope.bookId, input.markdown);
   if (input.chapterId && markdown === normalize(base)) throw new HttpError(422, "Anda belum mengubah apa pun");
 
-  if (!scope.member) limitByAddress(c);
+  if (!scope.member) {
+    limitByAddress(c);
+    if (!(await passesTurnstile(c.req.raw, "guest_submit"))) throw new HttpError(403, TURNSTILE_FAILED);
+  }
   const [pending] = await db
     .select({ total: count() })
     .from(guestSubmissions)
