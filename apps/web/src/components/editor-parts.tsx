@@ -1,11 +1,12 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { assetIdFromSrc } from "@semai-tuai/shared";
 import Image from "@tiptap/extension-image";
 import { NodeViewWrapper, ReactNodeViewRenderer, useEditorState, type Editor, type NodeViewProps } from "@tiptap/react";
-import { Asterisk, Bold, ChevronLeft, ChevronRight, CircleHelp, Code2, Italic, Link2, List, ListOrdered, Minus, Quote, Redo2, Undo2, X } from "lucide-react";
+import { Asterisk, Bold, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleHelp, Code2, Italic, Link2, List, ListOrdered, Minus, Quote, Redo2, Search, Table2, Undo2, X } from "lucide-react";
 import { useTextPage, type PageFollow } from "../lib/follow-page";
 import { cn } from "../lib/utils";
 import { SpellcheckControl } from "./SpellcheckControl";
+import { searchPluginKey, setSearch } from "../lib/manuscript-search";
 
 /** Image node that resolves `asset://<id>` sources through the caller's URL builder. */
 export function createAssetImage(assetUrl: (assetId: string) => string) {
@@ -78,6 +79,8 @@ const HELP = [
   ["Daftar", "ketik - atau 1. lalu spasi", ""],
   ["Kutipan", "ketik > lalu spasi", ""],
   ["Garis pemisah", "ketik ---", ""],
+  ["Tabel", "tombol Tabel di peralatan", ""],
+  ["Cari", "tombol Cari di peralatan", "Ctrl+F"],
   ["Urungkan", "", "Ctrl+Z"],
 ];
 
@@ -93,6 +96,9 @@ export function EditorToolbar({ editor, language }: { editor: Editor; language?:
       blockquote: instance.isActive("blockquote"),
       codeBlock: instance.isActive("codeBlock"),
       link: instance.isActive("link"),
+      inTable: instance.isActive("table"),
+      searchCount: searchPluginKey.getState(instance.state)?.matches.length ?? 0,
+      searchIndex: searchPluginKey.getState(instance.state)?.index ?? 0,
       canUndo: instance.can().undo(),
       canRedo: instance.can().redo(),
     }),
@@ -112,7 +118,58 @@ export function EditorToolbar({ editor, language }: { editor: Editor; language?:
     else editor.chain().focus().extendMarkRange("link").setLink({ href: href.trim() }).run();
   };
 
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const searchInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (searchOpen) searchInput.current?.focus();
+  }, [searchOpen]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() === "f" && (event.ctrlKey || event.metaKey) && !event.altKey) {
+        event.preventDefault();
+        setSearchOpen(true);
+        searchInput.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (!editor.isDestroyed) setSearch(editor, "", 0);
+    },
+    [editor],
+  );
+
+  const updateSearch = (value: string) => {
+    setQuery(value);
+    setSearch(editor, value, 0);
+  };
+
+  const closeSearch = () => {
+    setSearchOpen(false);
+    updateSearch("");
+  };
+
+  const stepSearch = (delta: number) => {
+    const current = searchPluginKey.getState(editor.state);
+    if (!current?.matches.length) return;
+    setSearch(editor, current.query, current.index + delta);
+    editor.view.dom.querySelector(".tb-search-current")?.scrollIntoView({ block: "center" });
+  };
+
+  const tableItem = (run: () => void) => (event: ReactMouseEvent<HTMLButtonElement>) => {
+    run();
+    event.currentTarget.closest("details")?.removeAttribute("open");
+  };
+  const tableItemClass = "block w-full rounded-md px-2 py-1.5 text-left text-ink-soft hover:bg-paper hover:text-ink";
+
   return (
+    <>
     <div role="group" aria-label="Peralatan penyuntingan" className="flex flex-wrap items-center gap-0.5 border-b border-line bg-surface/85 px-3 py-1.5">
       <select
         aria-label="Gaya teks"
@@ -159,6 +216,28 @@ export function EditorToolbar({ editor, language }: { editor: Editor; language?:
       <ToolButton title="Garis pemisah" onClick={() => editor.chain().focus().setHorizontalRule().run()}>
         <Minus className="h-4 w-4" />
       </ToolButton>
+      <details className="relative">
+        <summary title="Tabel" className="flex h-8 cursor-pointer list-none items-center gap-1 rounded-md px-1.5 text-[0.76rem] font-medium text-ink-soft hover:bg-paper hover:text-ink">
+          <Table2 className="h-4 w-4" /> Tabel
+        </summary>
+        <div className="absolute left-0 z-20 mt-1 w-56 rounded-xl border border-line bg-surface p-1.5 text-[0.8rem] shadow-lg">
+          <button type="button" className={tableItemClass} onClick={tableItem(() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run())}>
+            Sisipkan tabel 3 × 3
+          </button>
+          {state.inTable ? (
+            <>
+              <hr className="my-1 border-line" />
+              <button type="button" className={tableItemClass} onClick={tableItem(() => editor.chain().focus().addRowAfter().run())}>Tambah baris di bawah</button>
+              <button type="button" className={tableItemClass} onClick={tableItem(() => editor.chain().focus().addColumnAfter().run())}>Tambah kolom di kanan</button>
+              <button type="button" className={tableItemClass} onClick={tableItem(() => editor.chain().focus().deleteRow().run())}>Hapus baris</button>
+              <button type="button" className={tableItemClass} onClick={tableItem(() => editor.chain().focus().deleteColumn().run())}>Hapus kolom</button>
+              <button type="button" className={tableItemClass} onClick={tableItem(() => editor.chain().focus().toggleHeaderRow().run())}>Jadikan baris judul</button>
+              <hr className="my-1 border-line" />
+              <button type="button" className={`${tableItemClass} text-red-800 hover:text-red-900`} onClick={tableItem(() => editor.chain().focus().deleteTable().run())}>Hapus tabel</button>
+            </>
+          ) : null}
+        </div>
+      </details>
       <span className="mx-1 h-5 w-px bg-line" />
       <ToolButton title="Urungkan (Ctrl+Z)" disabled={!state.canUndo} onClick={() => editor.chain().focus().undo().run()}>
         <Undo2 className="h-4 w-4" />
@@ -167,6 +246,9 @@ export function EditorToolbar({ editor, language }: { editor: Editor; language?:
         <Redo2 className="h-4 w-4" />
       </ToolButton>
       <div className="ml-auto flex items-center gap-1">
+        <ToolButton title="Cari di bab ini (Ctrl+F)" active={searchOpen} onClick={() => (searchOpen ? closeSearch() : setSearchOpen(true))}>
+          <Search className="h-4 w-4" />
+        </ToolButton>
         {language ? <SpellcheckControl editor={editor} language={language} /> : null}
         <details className="relative">
           <summary className="flex h-8 cursor-pointer list-none items-center gap-1 rounded-md px-2 text-[0.76rem] font-medium text-ink-soft hover:bg-paper">
@@ -189,6 +271,49 @@ export function EditorToolbar({ editor, language }: { editor: Editor; language?:
         </details>
       </div>
     </div>
+    {searchOpen ? (
+      <form
+        role="search"
+        aria-label="Cari di bab ini"
+        className="flex flex-wrap items-center gap-1.5 border-b border-line bg-paper/70 px-3 py-1.5"
+        onSubmit={(event) => {
+          event.preventDefault();
+          stepSearch(1);
+        }}
+      >
+        <input
+          ref={searchInput}
+          type="search"
+          aria-label="Kata yang dicari"
+          placeholder="Cari di bab ini…"
+          value={query}
+          onChange={(event) => updateSearch(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              event.preventDefault();
+              closeSearch();
+            } else if (event.key === "Enter") {
+              event.preventDefault();
+              stepSearch(event.shiftKey ? -1 : 1);
+            }
+          }}
+          className="h-8 min-w-40 flex-1 rounded-md border border-line-strong bg-surface px-2 text-[0.82rem] text-ink placeholder:text-muted focus:border-accent focus:outline-none"
+        />
+        <span role="status" aria-live="polite" className="text-[0.74rem] text-muted tabular-nums">
+          {query && state.searchCount > 0 ? `${state.searchIndex + 1} dari ${state.searchCount}` : query ? "Tidak ditemukan" : ""}
+        </span>
+        <button type="button" aria-label="Hasil sebelumnya" title="Hasil sebelumnya (Shift+Enter)" disabled={!state.searchCount} onClick={() => stepSearch(-1)} className="flex h-8 w-8 items-center justify-center rounded-md text-ink-soft hover:bg-surface disabled:opacity-35">
+          <ChevronUp className="h-4 w-4" />
+        </button>
+        <button type="button" aria-label="Hasil berikutnya" title="Hasil berikutnya (Enter)" disabled={!state.searchCount} onClick={() => stepSearch(1)} className="flex h-8 w-8 items-center justify-center rounded-md text-ink-soft hover:bg-surface disabled:opacity-35">
+          <ChevronDown className="h-4 w-4" />
+        </button>
+        <button type="button" aria-label="Tutup pencarian" title="Tutup (Esc)" onClick={closeSearch} className="flex h-8 w-8 items-center justify-center rounded-md text-ink-soft hover:bg-surface">
+          <X className="h-4 w-4" />
+        </button>
+      </form>
+    ) : null}
+    </>
   );
 }
 

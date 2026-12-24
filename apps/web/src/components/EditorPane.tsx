@@ -38,6 +38,7 @@ import { SaveControl } from "./SaveControl";
 import { FiguresPanel } from "./FiguresPanel";
 import { createAssetImage, EditorToolbar, NotesPanel, PageBar } from "./editor-parts";
 import { Spellcheck, supportsCustomSpellcheck } from "../lib/spellcheck";
+import { ManuscriptSearch } from "../lib/manuscript-search";
 
 interface CollabSession {
   ydoc: Y.Doc;
@@ -116,6 +117,7 @@ function CollabEditor({
         StarterKit.configure({ undoRedo: false }),
         createAssetImage(assetContentUrl).configure({ allowBase64: false, inline: false }),
         TableKit.configure({ table: { resizable: false } }),
+        ManuscriptSearch,
         SourcePage,
         Footnote,
         Spellcheck,

@@ -21,6 +21,7 @@ import { usePresence } from "../lib/presence";
 import { ScanPane } from "../components/ScanPane";
 import { SkipLink } from "../components/SkipLink";
 import { Turnstile } from "../components/Turnstile";
+import { ManuscriptSearch } from "../lib/manuscript-search";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { usePageFollow, useScrollToTarget, type PageFollow } from "../lib/follow-page";
 import { apiFetch } from "../lib/api";
@@ -103,6 +104,7 @@ function GuestEditor({ token, chapterId, member, start, draftKey, activePage, on
       StarterKit,
       createAssetImage((assetId) => `/api/guest/${token}/assets/${assetId}`).configure({ allowBase64: false, inline: false }),
       TableKit.configure({ table: { resizable: false } }),
+      ManuscriptSearch,
       SourcePage,
       Footnote,
       Spellcheck,
