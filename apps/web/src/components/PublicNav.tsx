@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { BookOpenCheck, History, Inbox, Library, MessageSquare, Users } from "lucide-react";
+import { BookOpenCheck, CircleHelp, History, Inbox, Library, MessageSquare, Users } from "lucide-react";
 import { authClient } from "../lib/auth-client";
 import { useReviews } from "../lib/queries";
 import { cn } from "../lib/utils";
@@ -24,6 +24,9 @@ export function PublicNav({ compact = false, className }: { compact?: boolean; c
       </Link>
       <Link to="/peringkat" title="Daftar Kontributor" className={link}>
         <Users className="h-4 w-4" /> <span className={label}>Daftar Kontributor</span>
+      </Link>
+      <Link to="/panduan" title="Panduan" className={link}>
+        <CircleHelp className="h-4 w-4" /> <span className={label}>Panduan</span>
       </Link>
       <Link to="/masukan" title="Masukan" className={link}>
         <MessageSquare className="h-4 w-4" /> <span className={label}>Masukan</span>

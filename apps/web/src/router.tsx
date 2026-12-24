@@ -12,6 +12,7 @@ const HasilKerjaPage = lazyRouteComponent(() => import("./pages/HasilKerjaPage")
 const LeaderboardPage = lazyRouteComponent(() => import("./pages/LeaderboardPage"), "LeaderboardPage");
 const MasukanPage = lazyRouteComponent(() => import("./pages/MasukanPage"), "MasukanPage");
 const GuestPage = lazyRouteComponent(() => import("./pages/GuestPage"), "GuestPage");
+const PanduanPage = lazyRouteComponent(() => import("./pages/PanduanPage"), "PanduanPage");
 const ReviewsPage = lazyRouteComponent(() => import("./pages/ReviewsPage"), "ReviewsPage");
 const SettingsPage = lazyRouteComponent(() => import("./pages/SettingsPage"), "SettingsPage");
 
@@ -71,6 +72,12 @@ const masukanRoute = createRoute({
   component: MasukanPage,
 });
 
+const panduanRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/panduan",
+  component: PanduanPage,
+});
+
 const reportRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/books/$bookId/builds/$buildId",
@@ -107,6 +114,7 @@ export const routeTree = rootRoute.addChildren([
   collectionRoute,
   hasilKerjaRoute,
   masukanRoute,
+  panduanRoute,
   leaderboardRoute,
   changelogRoute,
   settingsRoute,

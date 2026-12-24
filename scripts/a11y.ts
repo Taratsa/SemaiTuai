@@ -113,6 +113,7 @@ async function auditPublic(context: BrowserContext): Promise<void> {
   await visit(page, "/koleksi", "Collection page");
   await visit(page, "/riwayat", "Changelog page");
   await visit(page, "/peringkat", "Contributor list");
+  await visit(page, "/panduan", "Guide page");
   await visit(page, "/halaman-yang-tidak-ada", "Not found page");
   const openBookId = await findOpenBook(page);
 
