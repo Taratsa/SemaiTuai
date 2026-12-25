@@ -178,9 +178,10 @@ publicRoutes.get("/public/changelog", async (c) => {
   const visible = visibleTo(await isSignedIn(c));
   const until = Number.isNaN(before.getTime()) ? new Date(Date.now() + 60_000) : before;
   // Autosaves are grouped per person, chapter, and day (Jakarta time).
-  const result = await db.execute<{ book_id: string; book: string; actor: string | null; action: string; detail: string; approved_by: string | null; at: Date }>(sql`
+  const result = await db.execute<{ book_id: string; book: string; actor: string | null; action: string; detail: string; approved_by: string | null; at: Date; revision_id: string | null }>(sql`
     select * from (
-      select b.id as book_id, b.title as book, u.name as actor, 'edit' as action, c.title as detail, null as approved_by, max(r.created_at) as at
+      select b.id as book_id, b.title as book, u.name as actor, 'edit' as action, c.title as detail, null as approved_by, max(r.created_at) as at,
+          (array_agg(r.id order by r.created_at desc, r.id desc))[1] as revision_id
         from chapter_revisions r
         join chapters c on c.id = r.chapter_id
         join books b on b.id = c.book_id
@@ -189,18 +190,19 @@ publicRoutes.get("/public/changelog", async (c) => {
         group by b.id, c.id, r.created_by, u.name, (r.created_at at time zone 'Asia/Jakarta')::date
       union all
       select b.id, b.title, s.guest_name, case when s.chapter_id is null then 'new_chapter' else 'contribution' end,
-          coalesce(c.title, s.new_title), u.name, s.reviewed_at
+          coalesce(c.title, s.new_title), u.name, s.reviewed_at,
+          (select r.id from chapter_revisions r where r.submission_id = s.id order by r.created_at desc limit 1)
         from guest_submissions s
         join books b on b.id = s.book_id
         left join chapters c on c.id = s.chapter_id
         left join "user" u on u.id = s.reviewed_by
         where ${visible} and s.status = 'approved' ${only}
       union all
-      select b.id, b.title, u.name, 'build', '', null, d.finished_at
+      select b.id, b.title, u.name, 'build', '', null, d.finished_at, null
         from builds d join books b on b.id = d.book_id left join "user" u on u.id = d.requested_by
         where ${visible} and d.status = 'succeeded' ${only}
       union all
-      select b.id, b.title, u.name, a.action, a.detail, null, a.created_at
+      select b.id, b.title, u.name, a.action, a.detail, null, a.created_at, null
         from activity a join books b on b.id = a.book_id left join "user" u on u.id = a.user_id
         where ${visible} ${only}
     ) events
@@ -216,8 +218,43 @@ publicRoutes.get("/public/changelog", async (c) => {
     detail: row.detail,
     approvedBy: row.approved_by,
     at: new Date(row.at).toISOString(),
+    revisionId: row.revision_id,
   }));
   return c.json({ entries, next: entries.length === PAGE_SIZE ? entries.at(-1)!.at : null });
+});
+
+/**
+ * The text behind one changelog line. A day's saves by one person are split wherever someone else
+ * saved in between, so each part holds only that person's changes.
+ */
+publicRoutes.get("/public/changelog/:revisionId", async (c) => {
+  const revisionId = requireUuidParam(c, "revisionId");
+  const visible = visibleTo(await isSignedIn(c));
+  const parts = await db.execute<{ before: string; after: string }>(sql`
+    with target as (
+      select r.id, r.chapter_id, r.created_by, r.submission_id, r.created_at
+        from chapter_revisions r
+        join chapters c on c.id = r.chapter_id
+        join books b on b.id = c.book_id
+        where r.id = ${revisionId} and ${visible}
+    ), history as (
+      select r.id, r.markdown, r.created_at,
+          lag(r.markdown) over w as previous,
+          coalesce(r.submission_id is not distinct from t.submission_id
+            and (t.submission_id is not null or (r.created_by is not distinct from t.created_by
+              and (r.created_at at time zone 'Asia/Jakarta')::date = (t.created_at at time zone 'Asia/Jakarta')::date)), false) as mine
+        from chapter_revisions r join target t on t.chapter_id = r.chapter_id
+        where (r.created_at, r.id) <= (t.created_at, t.id)
+        window w as (order by r.created_at, r.id)
+    ), runs as (
+      select *, count(*) filter (where not mine) over (order by created_at, id) as run from history
+    )
+    select coalesce((array_agg(previous order by created_at, id))[1], '') as before,
+        (array_agg(markdown order by created_at desc, id desc))[1] as after
+      from runs where mine group by run order by run
+  `);
+  if (parts.length === 0) throw new HttpError(404, "Perubahan tidak ditemukan");
+  return c.json({ parts: [...parts] });
 });
 
 publicRoutes.get("/public/leaderboard", async (c) => {

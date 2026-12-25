@@ -486,4 +486,6 @@ export interface ChangeEntry {
   detail: string;
   approvedBy: string | null;
   at: string;
+  /** Last revision behind a text change, for fetching its diff; null for other actions. */
+  revisionId: string | null;
 }
