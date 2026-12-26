@@ -14,6 +14,7 @@ import { eq, inArray } from "drizzle-orm";
 import sharp from "sharp";
 import { stringify } from "yaml";
 import { workerConfig } from "./config";
+import { finalizeEpub } from "./epub-finalize";
 import { runCommand, tailOutput } from "./tools";
 import { validateEpub } from "./validate-epub";
 
@@ -185,7 +186,7 @@ export async function processBuildEpub(job: Job): Promise<{ artifactSize: number
     const coverPath = path.join(workDir, "cover.jpg");
     // JPEG inside the EPUB: many e-readers cannot show a WebP cover.
     const coverSource = snapshot.coverKey ? storage.absolutePath(snapshot.coverKey) : Buffer.from(coverSvg(snapshot));
-    await sharp(coverSource).jpeg({ quality: 90 }).toFile(coverPath);
+    const coverInfo = await sharp(coverSource).jpeg({ quality: 90 }).toFile(coverPath);
 
     const pandocArgs = [
       "--from=markdown+smart-superscript-yaml_metadata_block-pandoc_title_block-raw_attribute-raw_tex",
@@ -214,8 +215,18 @@ export async function processBuildEpub(job: Job): Promise<{ artifactSize: number
     }
 
     const epubPath = path.join(workDir, "book.epub");
-    const epubBytes = await readFile(epubPath);
-    if (epubBytes.byteLength < 100) throw new Error("Pandoc menghasilkan EPUB kosong");
+    const pandocBytes = await readFile(epubPath);
+    if (pandocBytes.byteLength < 100) throw new Error("Pandoc menghasilkan EPUB kosong");
+    const finalized = finalizeEpub(pandocBytes, {
+      title: snapshot.title,
+      language: snapshot.language,
+      coverWidth: coverInfo.width,
+      coverHeight: coverInfo.height,
+      pageBreakSource: snapshot.pageBreakSource,
+    });
+    log += `Metadata aksesibilitas: ${finalized.accessibilityFeatures.join(", ") || "tidak ada"}; `;
+    log += `${finalized.pageCount} penanda halaman, ${finalized.chapterTitlesFixed} judul bab, ${finalized.imagesGivenEmptyAlt} gambar dekoratif\n`;
+    const epubBytes = finalized.bytes;
 
     log += "$ epubcheck book.epub\n";
     await job.updateProgress(65);

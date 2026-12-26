@@ -11,5 +11,23 @@ function Header(el)
     return #el.content > 0 and pandoc.Para(el.content) or {}
   end
 end
-function RawInline() return {} end
-function RawBlock() return {} end
+-- Source-page comments are the only raw input that survives: they become accessible page breaks.
+local function pagebreakMarker(text)
+  local page = text:match("^%s*<!%-%-%s*source%-page:%s*(%d+)%s*%-%->%s*$")
+  if not page then return nil end
+  return string.format(
+    '<span id="page-%s" epub:type="pagebreak" role="doc-pagebreak" aria-label="%s"></span>',
+    page,
+    page
+  )
+end
+function RawInline(el)
+  local marker = pagebreakMarker(el.text)
+  if marker then return pandoc.RawInline("html", marker) end
+  return {}
+end
+function RawBlock(el)
+  local marker = pagebreakMarker(el.text)
+  if marker then return pandoc.RawBlock("html", marker) end
+  return {}
+end

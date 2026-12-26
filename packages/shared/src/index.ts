@@ -123,6 +123,8 @@ export const buildSnapshotSchema = z.object({
   ),
   assetIds: z.array(z.string()),
   coverKey: z.string().nullable().default(null),
+  /** Original PDF/scan filename the source-page markers point at, shown as `pageBreakSource`. */
+  pageBreakSource: z.string().nullable().default(null),
 });
 export type BuildSnapshot = z.infer<typeof buildSnapshotSchema>;
 

@@ -1,4 +1,4 @@
-import { chapterRevisions, chapters, books, builds, db } from "@semai-tuai/db";
+import { chapterRevisions, chapters, books, builds, db, sourceFiles } from "@semai-tuai/db";
 import { buildSnapshotSchema, type BuildSnapshot } from "@semai-tuai/shared";
 import { getStorage } from "@semai-tuai/storage";
 import { desc, eq } from "drizzle-orm";
@@ -58,6 +58,12 @@ buildRoutes.post("/books/:bookId/builds", async (c) => {
     }
   }
 
+  const [source] = await db
+    .select({ originalName: sourceFiles.originalName })
+    .from(sourceFiles)
+    .where(eq(sourceFiles.bookId, book.id))
+    .limit(1);
+
   const snapshot = buildSnapshotSchema.parse({
     bookId: book.id,
     title: book.title,
@@ -70,6 +76,7 @@ buildRoutes.post("/books/:bookId/builds", async (c) => {
     chapters: snapshotChapters,
     assetIds: [...assetIds],
     coverKey: book.coverKey,
+    pageBreakSource: source?.originalName ?? null,
   });
 
   const [build] = await db
